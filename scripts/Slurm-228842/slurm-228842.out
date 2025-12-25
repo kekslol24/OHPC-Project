@@ -1,0 +1,12 @@
+Starting Parallel Benchmark on dataset: ../data/data_Team1.csv
+Cores      | Time (s)   | Speedup   
+-----------------------------------
+1          | 221.35     | 1.00      
+2          | 109.74     | 2.02      
+4          | 56.81      | 3.90      
+8          | 30.65      | 7.22      
+16         | 18.01      | 12.29     
+32         | 11.29      | 19.60     
+
+Plot saved as ../output/scaling_plot.png
+Averaged parameters saved to ../output/best_parameters.npy

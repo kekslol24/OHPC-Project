@@ -7,6 +7,7 @@ from solar_utils import SimulatedAnnealing, solar_cycle_model
 
 # --- CONFIGURATION ---
 DATA_FILE = "../data/data_Team1.csv"  # Check your path!
+OUTPUT_DIR = "../output/"
 # Use the best hyperparameters you found in Task 1 (or defaults for now)
 TEMP_START = 100
 COOLING_RATE = 0.995
@@ -76,18 +77,19 @@ if __name__ == "__main__":
         speedup = wall_times[0] / elapsed
         print(f"{n_cores:<10} | {elapsed:<10.2f} | {speedup:<10.2f}")
 
-    # --- PLOTTING RESULTS [cite: 286] ---
+    # --- PLOTTING RESULTS ---
     plt.figure(figsize=(8, 6))
     plt.plot(core_counts, wall_times, 'o-', linewidth=2)
     plt.xlabel("# Cores")
     plt.ylabel("Wall time (s)")
     plt.title("Parallel Scaling: Model Calibration")
     plt.grid(True)
-    plt.savefig("scaling_plot.png")
-    print("\nPlot saved as scaling_plot.png")
     
-    # Save the best result from the 32-core run (Task 2 final output)
-    # PDF [cite: 210] asks to collect results and calculate Center of Mass (Mean)
+    # UPDATE: Save to output directory
+    plt.savefig(f"{OUTPUT_DIR}scaling_plot.png")
+    print(f"\nPlot saved as {OUTPUT_DIR}scaling_plot.png")
+    
+    # UPDATE: Save .npy to output directory
     final_params = np.mean(results, axis=0)
-    np.save("best_parameters.npy", final_params)
-    print("Averaged parameters saved to best_parameters.npy")
+    np.save(f"{OUTPUT_DIR}best_parameters.npy", final_params)
+    print(f"Averaged parameters saved to {OUTPUT_DIR}best_parameters.npy")
