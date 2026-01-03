@@ -2,10 +2,14 @@ import os
 import pandas as pd
 import matplotlib.pyplot as plt
 import numpy as np
-from para_utils import solar_cycle, mse_loss, simulated_annealing
+from para_utils import solar_cycle, mse_loss, simulated_annealing_lin_dec, simulated_annealing_log_dec, simulated_annealing_exp_dec
 import multiprocessing as mp
 
-def objective_func(params, df):
+df = pd.read_csv("../data/data_Team1.csv")
+df = df.copy()
+
+
+def objective_func(params):
     # Parameter aus dem 30er-Array extrahieren
     T0_list = params[0::3]
     Ts_list = params[1::3]
@@ -25,9 +29,8 @@ def run_single_sa_task(args):
     current_T0 = initial_loss * tf
     
     # SA Modell ausführen
-    # Hinweis: Wir gehen davon aus, dass simulated_annealing und objective_func 
-    # im globalen Scope definiert sind.
-    v_matrix = simulated_annealing(
+
+    v_matrix = simulated_annealing_exp_dec(
         initial_params, current_T0, s, objective_func, 
         n_iter=int(n_iter), burn_in=int(burn_in)
     )
@@ -45,9 +48,6 @@ def run_single_sa_task(args):
     }
 
 
-
-df = pd.read_csv("../data/data_Team1.csv")
-df = df.copy()
 
 t0_guesses = [
     1913.6,  # Cycle 15
@@ -80,15 +80,19 @@ ts_list = initial_params[1::3]
 td_list = initial_params[2::3]
 
 
-initial_loss = objective_func(initial_params, df)
+initial_loss = objective_func(initial_params)
 
 plt.figure(figsize=(12, 7))
 
 if __name__ == "__main__":
     # Erweitertes Gitter für mehr Kombinationen
-    sigmas = [0.1, 0.5, 1.0, 1.5, 2.0, 3.0]
-    t0_factors = [0.01, 0.1, 0.3, 0.5, 0.8, 1.0]
+    # sigmas = [0.1, 0.5, 1.0, 1.5, 2.0, 3.0]
+    sigmas = [0.5, 1.0, 2.0]
+    # t0_factors = [0.01, 0.1, 0.3, 0.5, 0.8, 1.0]
+    t0_factors = [0.1, 0.5, 1.0]
     
+    gamma = []
+
     n_iter = 30000  # Höhere Iterationszahl für bessere Konvergenz
     burn_in = 3000
     
@@ -136,6 +140,7 @@ if __name__ == "__main__":
     plt.grid(True, which="both", ls="-", alpha=0.5)
     plt.tight_layout()
     plt.show()
-
+    plt.savefig("MSE-Plot")
+    
     # Optional: Speichern der besten Parameter für später
     np.save("best_solar_params.npy", best_run['best_params'])
