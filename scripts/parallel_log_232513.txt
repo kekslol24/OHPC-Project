@@ -1,0 +1,8 @@
+Starting Optimized Benchmark with Numba + Thread Pinning
+-----------------------------------
+1          | 456.13    s | 1.00      x
+2          | 228.68    s | 1.99      x
+4          | 118.24    s | 3.86      x
+8          | 62.03     s | 7.35      x
+16         | 32.66     s | 13.97     x
+32         | 18.84     s | 24.21     x

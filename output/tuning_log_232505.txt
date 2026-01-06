@@ -1,0 +1,5 @@
+Starting Hyperparameter Tuning...
+Testing 16 combinations on 32 cores.
+
+WINNER: T0=10, Sigma=0.05 with Loss=1660.22
+Plot saved to ../output/hyperparam_tuning.png
