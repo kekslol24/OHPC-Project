@@ -146,7 +146,7 @@ def simulated_annealing_exp_dec(x0, T0, sigma, gamma, f, n_iter = 2e4, burn_in =
     while iter_counter < n_iter:
         iter_counter += 1;
         x_old = x;
-        x_proposal = x_old + np.random.multivariate_normal(means, cov_matrix )
+        x_proposal = x_old * (1 + np.random.normal(0, 0.01, size=n_params))
         DeltaE = f(x_proposal) - f(x_old)
         # Metropolis accept/reject step
         if np.exp(-np.clip(DeltaE/T,-100,100)) >= np.random.rand():
