@@ -73,6 +73,8 @@ def run_optimization_task(args):
 # ------------------------------------------------------------------------------
 
 if __name__ == "__main__":
+    np.random.seed(1234)
+
     print(f"Initialisiere Daten und Prozesse...")
     
     df = pd.read_csv('../data/data_Team1.csv') 
@@ -172,7 +174,7 @@ if __name__ == "__main__":
 
     plt.figure(figsize=(15, 7))
     plt.plot(t_data, y_data, 'k.', markersize=2, alpha=0.3, label='Reale Daten')
-    plt.plot(t_data, y_initial, color='green', linestyle='--', linewidth=1.5, alpha=0.7, label='Initial Guess')
+    # plt.plot(t_data, y_initial, color='green', linestyle='--', linewidth=1.5, alpha=0.7, label='Initial Guess')
     plt.plot(t_data, y_best, color='red', linewidth=2, label=f'SA Optimiert (Loss: {best_result["final_loss"]:.1f})')
     
     plt.title("Ergebnis-Vergleich: Initialisierung vs. Optimierung")
