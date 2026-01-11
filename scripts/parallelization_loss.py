@@ -3,114 +3,203 @@ import pandas as pd
 import matplotlib.pyplot as plt
 import numpy as np
 import multiprocessing as mp
-# Stellen Sie sicher, dass diese Funktionen in Ihrer para_utils.py vorhanden sind
-from para_utils import solar_cycle, mse_loss, simulated_annealing_exp_dec
+import time
 
-# 1. Daten laden
-# Pfad an Ihre Umgebung anpassen
-df = pd.read_csv("../data/data_Team1.csv")
+# Importiere deine Logik-Funktionen
+# Stelle sicher, dass para_utils.py im selben Verzeichnis liegt
+from para_utils import solar_model, mse_loss, simulated_annealing
 
-def objective_func(params, time_data, sn_data):
-    """Zielfunktion mit physikalischen Schranken."""
-    # Penalty: Ts und Td müssen positiv sein
-    if np.any(params[1::3] <= 0) or np.any(params[2::3] <= 0):
-        return 1e10
-    
-    T0_list = params[0::3]
-    Ts_list = params[1::3]
-    Td_list = params[2::3]
-    
-    y_pred = solar_cycle(time_data, T0_list, Ts_list, Td_list)
-    return mse_loss(sn_data, y_pred)
+# ------------------------------------------------------------------------------
+# KONFIGURATION & DATEN
+# ------------------------------------------------------------------------------
 
-def run_single_sa_task(args):
-    """Worker-Funktion für den HPC-Einsatz."""
-    s, tf, gamma, initial_params, initial_loss, n_iter, burn_in = args
-    time_data = df["Time"].values
-    sn_data = df["SN"].values
-    
-    def local_objective(p):
-        return objective_func(p, time_data, sn_data)
+HATHAWAY_MINIMA = {
+    1: 1755.2, 2: 1766.5, 3: 1775.5, 4: 1784.7, 5: 1798.3,
+    6: 1810.6, 7: 1823.3, 8: 1833.9, 9: 1843.5, 10: 1856.0,
+    11: 1867.2, 12: 1878.9, 13: 1889.6, 14: 1901.7, 15: 1913.6,
+    16: 1923.6, 17: 1933.8, 18: 1944.2, 19: 1954.3, 20: 1964.9,
+    21: 1976.5, 22: 1986.75, 23: 1996.5, 24: 2008.9
+}
 
-    # Vektorbasiertes Sigma: T0, Ts und Td brauchen unterschiedliche Skalen
-    n_params = len(initial_params)
-    sigma_vec = np.zeros(n_params)
-    sigma_vec[0::3] = s * 0.5   # T0: Jahre (eher kleine Sprünge)
-    sigma_vec[1::3] = s * 10.0  # Ts: Amplitude (darf gross springen)
-    sigma_vec[2::3] = s * 0.5   # Td: Formfaktor
+START_CYCLE = 15 
+NUM_CYCLES = 10
+CYCLES_TO_FIT = list(range(START_CYCLE, START_CYCLE + NUM_CYCLES))
+
+def get_initial_params_folie():
+    params = []
+    for c in CYCLES_TO_FIT:
+        t0 = HATHAWAY_MINIMA.get(c, 2008.9 + (c-24)*11) 
+        params.extend([t0, 0.5, 5.0]) # T0, Ts, Td
+    return params
+
+# ------------------------------------------------------------------------------
+# WORKER FUNKTION
+# ------------------------------------------------------------------------------
+
+def run_optimization_task(args):
+    """
+    Führt EINEN Simulated Annealing Run aus.
+    args: (t_data, y_data, init_params, t0_temp, alpha, iterations, task_id)
+    """
+    t_data_loc, y_data_loc, init_p, t0_val, alpha_val, max_iter, task_id = args
     
-    current_T0_temp = initial_loss * tf
+    start_ts = time.time()
     
-    # SA Modell ausführen
-    v_matrix = simulated_annealing_exp_dec(
-        initial_params, current_T0_temp, sigma_vec, gamma, local_objective, 
-        n_iter=int(n_iter), burn_in=int(burn_in)
+    opt_params, final_loss, history = simulated_annealing(
+        NUM_CYCLES,
+        t_data_loc, 
+        y_data_loc, 
+        initial_params=init_p,
+        schedule_type='exp',
+        initial_temp=t0_val,
+        cooling_param=alpha_val,
+        max_iter=max_iter
     )
     
-    # Besten Punkt aus diesem Lauf finden
-    curve = np.apply_along_axis(local_objective, 1, v_matrix)
-    best_idx = np.argmin(curve)
+    duration = time.time() - start_ts
     
     return {
-        "sigma": s,
-        "tf": tf,
-        "gamma": gamma,
-        "final_loss": curve[best_idx],
-        "best_params": v_matrix[best_idx]
+        'task_id': task_id,
+        'T0': t0_val,
+        'alpha': alpha_val,
+        'final_loss': final_loss,
+        'duration': duration,
+        'opt_params': opt_params,
+        'history': history
     }
 
+# ------------------------------------------------------------------------------
+# MAIN BLOCK
+# ------------------------------------------------------------------------------
+
 if __name__ == "__main__":
-    # --- Initialisierung ---
-    t0_guesses = [1913.6, 1923.6, 1933.8, 1944.2, 1954.3, 1964.9, 1976.5, 1986.8, 1996.4, 2008.9]
+    print(f"Initialisiere Daten und Prozesse...")
     
-    # Startwerte mit höherem Ts (50 statt 0.3) für bessere Konvergenz
-    initial_params = []
-    for t0 in t0_guesses:
-        initial_params.extend([t0, 0.3, 5.0])
-    initial_params = np.array(initial_params)
+    df = pd.read_csv('../data/data_Team1.csv') 
+    df = df.sort_values('Time').dropna(subset=['Time', 'SN'])
+    t_data = df["Time"].values
+    y_data = df['SN'].values
+    print(f"Daten geladen: {len(t_data)} Datenpunkte.")
 
-    # Initialen Guess berechnen für den Plot
-    y_init = solar_cycle(df["Time"], initial_params[0::3], initial_params[1::3], initial_params[2::3])
-
- # Grosse Sprünge und viel "Hitze" am Anfang
-    sigmas = [1.0, 2.0, 5.0]              # Grosse Sprünge, um Täler zu überspringen
-    t0_factors = [0.5, 1.0, 2.0, 5.0]     # Hohe Energie erlaubt schlechte Schritte
-    gammas = [0.999, 0.9995, 0.9998]      # Schnellere Abkühlung zum Scannen
-    n_iter = 50000
-    burn_in = 10000
+    # 2. Parameter Setup
+    init_p_folie = get_initial_params_folie()
     
-    tasks = [(s, tf, g, initial_params, 10000, n_iter, burn_in) 
-             for s in sigmas for tf in t0_factors for g in gammas]
+    # Szenarien für Fine-Tuning
+    fine_tune_scenarios = {
+        'T0_vals': [80, 100, 150, 200],      
+        'alphas':  [0.99, 0.995, 0.999, 0.99995]     
+    }
+    
+    ITERATIONS = 100000 
+    
+    # 3. Task-Liste erstellen
+    tasks = []
+    task_counter = 0
+    for t0_val in fine_tune_scenarios['T0_vals']:
+        for alpha_val in fine_tune_scenarios['alphas']:
+            task_counter += 1
+            task_args = (t_data, y_data, init_p_folie, t0_val, alpha_val, ITERATIONS, task_counter)
+            tasks.append(task_args)
             
-    print(f"Starte {len(tasks)} SA-Läufe...")
-    with mp.Pool(processes=mp.cpu_count()) as pool:
-        all_results = pool.map(run_single_sa_task, tasks)
+    # 4. Multiprocessing Pool starten
+    num_cores = int(os.environ.get('SLURM_CPUS_PER_TASK', mp.cpu_count()))
+    print(f"Starte Pool mit {num_cores} Kernen für {len(tasks)} Aufgaben...")
+    print("-" * 60)
     
-    # --- Auswertung & Plotting ---
-    best_run = min(all_results, key=lambda x: x["final_loss"])
-    opt_p = best_run['best_params']
-    y_opt = solar_cycle(df["Time"], opt_p[0::3], opt_p[1::3], opt_p[2::3])
+    total_start = time.time()
+    with mp.Pool(processes=num_cores) as pool:
+        results_ft_list = pool.map(run_optimization_task, tasks)
+    total_duration = time.time() - total_start
+    
+    print(f"-" * 60)
+    print(f"Alle Aufgaben beendet in {total_duration:.2f} Sekunden.")
+    
+    # 5. Bestes Ergebnis finden
+    results_df = pd.DataFrame([{
+        'T0': r['T0'],
+        'alpha': r['alpha'],
+        'final_loss': r['final_loss'],
+        'duration': r['duration']
+    } for r in results_ft_list])
+    
+    print("\nErgebnisse Übersicht:")
+    print(results_df.sort_values('final_loss').head())
+    
+    best_result = min(results_ft_list, key=lambda x: x['final_loss'])
+    print(f"\nBESTES Fine-Tuning Ergebnis: Loss {best_result['final_loss']:.2f}")
+    
+    # --------------------------------------------------------------------------
+    # PLOTTING & SPEICHERN
+    # --------------------------------------------------------------------------
+    
+    # PLOT 1: Alle Loss-Kurven mit Legende
+    # Wir machen den Plot etwas breiter, damit die Legende Platz hat
+    plt.figure(figsize=(14, 8))
+    
+    for res in results_ft_list:
+        # Label erstellen: Parameter + End-Loss
+        lbl = f"T0={res['T0']}, a={res['alpha']} (L={res['final_loss']:.0f})"
+        plt.plot(res['history'], linewidth=1.5, alpha=0.8, label=lbl)
 
-    plt.figure(figsize=(15, 8))
+    plt.title("Konvergenz aller SA-Starts (Fine-Tuning)")
+    plt.xlabel("Iteration")
+    plt.ylabel("MSE Loss")
+    plt.yscale('log')
+    plt.grid(True, which="both", alpha=0.3)
     
-    # 1. Reale Daten
-    plt.plot(df["Time"], df["SN"], label="Reale Daten ($SN$)", color='black', alpha=0.2, linewidth=1)
+    # Legende außerhalb des Plots platzieren (rechts oben)
+    plt.legend(bbox_to_anchor=(1.05, 1), loc='upper left', borderaxespad=0.)
     
-    # 2. Initial Guess
-    plt.plot(df["Time"], y_init, label="Initial Guess (MSE: ~4000+)", color='red', linestyle='--', alpha=0.7)
-    
-    # 3. Optimiertes Modell
-    plt.plot(df["Time"], y_opt, label=f"SA Optimiert (MSE: {best_run['final_loss']:.2f})", color='blue', linewidth=2)
+    # Layout anpassen, damit Legende nicht abgeschnitten wird
+    plt.tight_layout()
+    plt.savefig('all_losses.png') 
+    print("Plot gespeichert: all_losses.png")
 
-    plt.title(f"Solar Cycle Fit: Vergleich Initial vs. Optimiert (HPC-Lauf)")
+    # PLOT 2: Beste Loss-Kurve (Einzeln)
+    plt.figure(figsize=(10, 4))
+    plt.plot(best_result['history'], color='darkblue', linewidth=1.5)
+    plt.title(f"Konvergenz Bester Lauf (T0={best_result['T0']}, alpha={best_result['alpha']})")
+    plt.xlabel("Iteration")
+    plt.ylabel("MSE Loss")
+    plt.yscale('log')
+    plt.grid(True, which="both", alpha=0.3)
+    plt.savefig('best_loss.png')
+    print("Plot gespeichert: best_loss.png")
+
+    # PLOT 3: Daten vs Initial vs Best Fit
+    y_initial = solar_model(NUM_CYCLES, t_data, init_p_folie)
+    y_best = solar_model(NUM_CYCLES, t_data, best_result['opt_params'])
+
+    plt.figure(figsize=(15, 7))
+    plt.plot(t_data, y_data, 'k.', markersize=2, alpha=0.3, label='Reale Daten')
+    plt.plot(t_data, y_initial, color='green', linestyle='--', linewidth=1.5, alpha=0.7, label='Initial Guess')
+    plt.plot(t_data, y_best, color='red', linewidth=2, label=f'SA Optimiert (Loss: {best_result["final_loss"]:.1f})')
+    
+    plt.title("Ergebnis-Vergleich: Initialisierung vs. Optimierung")
     plt.xlabel("Jahr")
-    plt.ylabel("Sonnenfleckenzahl")
-    plt.legend(loc='upper right')
-    plt.grid(True, which='both', linestyle=':', alpha=0.5)
+    plt.ylabel("Sunspot Number (SN)")
+    plt.legend(loc='upper right', frameon=True, framealpha=0.9)
+    plt.grid(True, alpha=0.3)
+    plt.savefig('final_result_comparison.png')
+    print("Plot gespeichert: final_result_comparison.png")
+
+    # --------------------------------------------------------------------------
+    # PARAMETER AUSGABE
+    # --------------------------------------------------------------------------
+    print("\n" + "="*60)
+    print("OPTIMIERTE PARAMETER (T0, Ts, Td)")
+    print("="*60)
     
-    # Speichern des Plots
-    plt.savefig("final_sa_comparison_plot.png", dpi=300)
-    print(f"Bester Loss erreicht: {best_run['final_loss']:.2f}")
+    best_params_array = best_result['opt_params']
     
-    # Parameter für die Korrelationsanalyse (Penza et al.) speichern
-    np.save("optimized_params_best.npy", opt_p)
+    for i in range(NUM_CYCLES):
+        base_idx = i * 3
+        p_cyc = best_params_array[base_idx : base_idx+3]
+        
+        # Formatierte Ausgabe
+        print(f"Zyklus {START_CYCLE + i}: "
+              f"T0 = {p_cyc[0]:8.2f} | "
+              f"Ts = {p_cyc[1]:6.2f} | "
+              f"Td = {p_cyc[2]:6.2f}")
+    
+    print("="*60)

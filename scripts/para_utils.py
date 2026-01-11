@@ -1,164 +1,148 @@
 import numpy as np
+import math
+import random
 
-def mse_loss(y_true, y_pred):
-    """Loss function for the SA-model. \n
-    -N = number of points in the dataset \n
-    -y[i] = datapoint at time t[i]\n
-    -x(t[i]) is the models prediction"""
-    # 1/N * np.sum((y[i])-x(t[i])**2)
-    return np.mean((y_true-y_pred)**2)
-
-# def solar_cycle(t, T0_list, Ts_list, Td_list):
-#     conditions = []   
-#     functions = []
+def solar_model(NUM_CYCLES, t_array, params):
+    """
+    Berechnet das Modell für alle Zeitpunkte t.
+    params: Liste [T0_1, Ts_1, Td_1, T0_2, Ts_2, Td_2, ...] (30 Werte)
+    """
+    x_model = np.zeros_like(t_array)
     
-#     for k in range(len(T0_list)):
-#         start_time = T0_list[k]
-#         end_time = T0_list[k+1] if k < len(T0_list) - 1 else float("inf")
-#         mask = (start_time <= t) & (t < end_time)
-#         conditions.append(mask)
-
-#         f_k = lambda t, k=k: (((t - T0_list[k]) / Ts_list[k])**2) * np.exp(-((t - T0_list[k]) / Td_list[k])**2)
-#         functions.append(f_k)
+    # Sortieren ist wichtig, falls der Optimierer die T0s durcheinander bringt,
+    # aber laut Aufgabe optimieren wir T0 auch. 
+    # Um die stückweise Definition einzuhalten (T0_k <= t < T0_k+1),
+    # verlassen wir uns darauf, dass T0_k < T0_k+1 bleibt oder sortieren implizit.
+    # Hier implementieren wir es strikt nach Index k.
     
-#     return np.piecewise(t, conditions, functions)
-
-
-def solar_cycle(t, T0_list, Ts_list, Td_list):
-    # Sicherstellen, dass t ein numpy Array ist (wichtig für die Maske)
-    t = np.asanyarray(t)
-    # Erstelle ein leeres Ergebnis-Array mit Nullen
-    y = np.zeros_like(t, dtype=float)
-    
-    for k in range(len(T0_list)):
-        t0 = T0_list[k]
-        ts = Ts_list[k]
-        td = Td_list[k]
+    for k in range(NUM_CYCLES):
+        idx = k * 3
+        T0 = params[idx]
+        Ts = params[idx+1]
+        Td = params[idx+2]
         
-        # Zeitintervall bestimmen
-        start = t0
-        end = T0_list[k+1] if k < len(T0_list) - 1 else float('inf')
+        # Bestimme das Zeitfenster für diesen Zyklus
+        start_t = T0
         
-        # Maske: Welche Zeitpunkte t liegen in diesem Zyklus?
-        mask = (t >= start) & (t < end)
-        
-        # Nur für diese Zeitpunkte die Formel berechnen
-        if np.any(mask):
-            t_sub = t[mask]
-            # Formel anwenden (mit Schutz gegen Division durch Null)
-            val = ((t_sub - t0) / (ts + 1e-6))**2 * np.exp(-((t_sub - t0) / (td + 1e-6))**2)
-            y[mask] = val
+        if k < NUM_CYCLES - 1:
+            end_t = params[idx + 3] # T0 des nächsten Zyklus
+            mask = (t_array >= start_t) & (t_array < end_t)
+        else:
+            mask = (t_array >= start_t) # Letzter Zyklus bis Ende
             
-    return y
+        if np.any(mask):
+            dt = t_array[mask] - T0
+            # Schutz vor Division durch Null oder negativen Werten im Exponenten (Overflow)
+            Ts = max(Ts, 1e-5)
+            Td = max(Td, 1e-5)
+            
+            val = (dt / Ts)**2 * np.exp(- (dt / Td)**2)
+            x_model[mask] = val * 100 # Skalierungsfaktor (Amplitude ist implizit im Modell ~1/e * Ts/Td, hier angepasst an Daten)
+            # Hinweis: Die Formel in der Folie hat keine explizite Amplitude A. 
+            # Die Amplitude wird durch das Verhältnis (Td/Ts)^2 gesteuert.
+            # Da unsere y_data bis 200 gehen, müssen wir sicherstellen, dass das Modell diese Werte erreichen kann.
+            # Die Formel (t/Ts)^2 * exp(-(t/Td)^2) hat Max bei t=Td. Max Wert = (Td/Ts)^2 * exp(-1).
+            # Damit Max=150 ist, muss (Td/Ts)^2 * 0.367 ~ 150 sein.
+            
+    return x_model
 
+def mse_loss(NUM_CYCLES, params, t_data, y_data):
+    """Berechnet Mean Squared Error."""
+    # Constraint Check: T0 müssen aufsteigend sein
+    # Wir addieren eine Strafe (Penalty), wenn T0_k >= T0_k+1
+    penalty = 0
+    for k in range(NUM_CYCLES - 1):
+        idx = k * 3
+        if params[idx] >= params[idx+3]:
+            penalty += 100000 + (params[idx] - params[idx+3])**2
+            
+    # Constraint Check: Ts und Td müssen positiv sein
+    for k in range(NUM_CYCLES):
+        idx = k * 3
+        if params[idx+1] <= 0 or params[idx+2] <= 0:
+            penalty += 10000
+            
+    if penalty > 0:
+        return penalty
 
-def simulated_annealing_lin_dec(x0, T0, sigma, f, n_iter = 2e4, burn_in = 2e3):
-    
-    x = x0.copy()  # initialize x
-    T = T0         # initialize T
-    n_params = x0.shape[0]  # number of parameters to be optimized
+    y_pred = solar_model(NUM_CYCLES, t_data, params)
+    mse = np.mean((y_data - y_pred)**2)
+    return mse
 
-    # Means and covariance matrix for the jump distribution -> multivariate normal with mean 0 and standard deviation sigma 
-    means = np.full(n_params, 0)
-    cov_matrix = np.diag(np.full(n_params, sigma))
+# ------------------------------------------------------------------------------
+# SIMULATED ANNEALING IMPLEMENTIERUNG
+# ------------------------------------------------------------------------------
+
+def get_temperature(sched_type, T0, i, alpha):
+    """Berechnet die Temperatur basierend auf dem Schedule."""
+    if sched_type == 'exp':
+        return T0 * (alpha ** i)
+    elif sched_type == 'lin':
+        # alpha fungiert hier als Abkühlrate pro Schritt
+        temp = T0 - alpha * i
+        return max(temp, 1e-10) # Vermeide 0 oder negativ
+    elif sched_type == 'log':
+        # alpha ist hier ein Skalierungsfaktor, oft c
+        # T = c / log(1 + i)
+        if i == 0: return T0
+        return (T0 * alpha) / math.log(1 + i)
+    return T0
+
+def simulated_annealing(NUM_CYCLES, t_data, y_data, initial_params, schedule_type, 
+                        initial_temp, cooling_param, max_iter=2000):
     
-    # Size of the output array after burn_in
-    size_out = int(n_iter - burn_in)
-    v = np.zeros((size_out, n_params))
+    current_params = np.array(initial_params)
+    current_loss = mse_loss(NUM_CYCLES, current_params, t_data, y_data)
     
-    iter_counter = 0
-    print("Initial loss:", f(x))
-    # Start main loop
-    while iter_counter < n_iter:
-        iter_counter += 1;
-        x_old = x;
-        x_proposal = x_old + np.random.multivariate_normal(means, cov_matrix )
-        DeltaE = f(x_proposal) - f(x_old)
-        # Metropolis accept/reject step
-        if np.exp(-np.clip(DeltaE/T,-100,100)) >= np.random.rand():
-            x = x_proposal
+    best_params = np.copy(current_params)
+    best_loss = current_loss
+    
+    loss_history = []
+    temp_history = []
+    
+    for i in range(max_iter):
+        # 1. Temperatur berechnen
+        T = get_temperature(schedule_type, initial_temp, i, cooling_param)
+        temp_history.append(T)
+        
+        if T <= 1e-8: # Abbruch wenn zu kalt
+            break
+            
+        # 2. Nachbar vorschlagen (Perturbation)
+        # Wir ändern zufällig einen Parameter leicht
+        new_params = np.copy(current_params)
+        idx_to_change = random.randint(0, len(new_params)-1)
+        
+        # Stärke der Änderung (Noise) kann auch von T abhängen, hier fixiert oder T-skaliert
+        # Folie 27: "high-dimensional... crucial to choose good starting values"
+        sigma = 0.1 # Standardabweichung für Änderung
+        
+        # Unterscheidung: T0 (Jahre) vs Ts/Td (Parameter)
+        if idx_to_change % 3 == 0: # Es ist ein T0
+             new_params[idx_to_change] += np.random.normal(0, 0.5) # Jahr ändern
         else:
-            x = x_old
-        # Update temperature according to schedule
-        T = T0*(1-iter_counter/n_iter)
-        # Keep track of the algorithm state
-        if iter_counter%10 == 0:
-            print("Iteration ", iter_counter, " - Temperature:", T, "Loss:", f(x))
-        if iter_counter > burn_in:
-            v[iter_counter-int(burn_in)-1, :] = x
-    
-    return v
-
-def simulated_annealing_log_dec(x0, T0, sigma, f, n_iter = 2e4, burn_in = 2e3):
-    
-    x = x0.copy()  # initialize x
-    T = T0         # initialize T
-    n_params = x0.shape[0]  # number of parameters to be optimized
-
-    # Means and covariance matrix for the jump distribution -> multivariate normal with mean 0 and standard deviation sigma 
-    means = np.full(n_params, 0)
-    cov_matrix = np.diag(np.full(n_params, sigma))
-    
-    # Size of the output array after burn_in
-    size_out = int(n_iter - burn_in)
-    v = np.zeros((size_out, n_params))
-    
-    iter_counter = 0
-    print("Initial loss:", f(x))
-    # Start main loop
-    while iter_counter < n_iter:
-        iter_counter += 1;
-        x_old = x;
-        x_proposal = x_old + np.random.multivariate_normal(means, cov_matrix )
-        DeltaE = f(x_proposal) - f(x_old)
-        # Metropolis accept/reject step
-        if np.exp(-np.clip(DeltaE/T,-100,100)) >= np.random.rand():
-            x = x_proposal
+             new_params[idx_to_change] += np.random.normal(0, 0.05) # Form-Parameter ändern
+        
+        # 3. Loss berechnen
+        new_loss = mse_loss(NUM_CYCLES, new_params, t_data, y_data)
+        
+        # 4. Akzeptanz-Entscheidung
+        delta_E = new_loss - current_loss
+        
+        if delta_E < 0:
+            # Besser: Immer akzeptieren
+            current_params = new_params
+            current_loss = new_loss
+            if new_loss < best_loss:
+                best_loss = new_loss
+                best_params = np.copy(new_params)
         else:
-            x = x_old
-        # Update temperature according to schedule LOGARITHMIC
-        T = (T0* np.log(2)) / np.log(iter_counter+1)
-        # Keep track of the algorithm state
-        if iter_counter%10 == 0:
-            print("Iteration ", iter_counter, " - Temperature:", T, "Loss:", f(x))
-        if iter_counter > burn_in:
-            v[iter_counter-int(burn_in)-1, :] = x
-    
-    return v
-
-def simulated_annealing_exp_dec(x0, T0, sigma, gamma, f, n_iter = 2e4, burn_in = 2e3):
-    
-    x = x0.copy()  # initialize x
-    T = T0         # initialize T
-    n_params = x0.shape[0]  # number of parameters to be optimized
-
-    # Means and covariance matrix for the jump distribution -> multivariate normal with mean 0 and standard deviation sigma 
-    means = np.full(n_params, 0)
-    cov_matrix = np.diag(np.full(n_params, sigma))
-    
-    # Size of the output array after burn_in
-    size_out = int(n_iter - burn_in)
-    v = np.zeros((size_out, n_params))
-    
-    iter_counter = 0
-    print("Initial loss:", f(x))
-    # Start main loop
-    while iter_counter < n_iter:
-        iter_counter += 1;
-        x_old = x;
-        x_proposal = x_old * (1 + np.random.normal(0, 0.01, size=n_params))
-        DeltaE = f(x_proposal) - f(x_old)
-        # Metropolis accept/reject step
-        if np.exp(-np.clip(DeltaE/T,-100,100)) >= np.random.rand():
-            x = x_proposal
-        else:
-            x = x_old
-        # Update temperature according to schedule LOGARITHMIC
-        T = gamma * T 
-        # Keep track of the algorithm state
-        if iter_counter%10 == 0:
-            print("Iteration ", iter_counter, " - Temperature:", T, "Loss:", f(x))
-        if iter_counter > burn_in:
-            v[iter_counter-int(burn_in)-1, :] = x
-    
-    return v
+            # Schlechter: Akzeptieren mit Wahrscheinlichkeit exp(-deltaE / T)
+            prob = math.exp(-delta_E / T)
+            if random.random() < prob:
+                current_params = new_params
+                current_loss = new_loss
+                
+        loss_history.append(current_loss)
+        
+    return best_params, best_loss, loss_history

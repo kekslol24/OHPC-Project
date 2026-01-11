@@ -1,0 +1,34 @@
+Initialisiere Daten und Prozesse...
+Daten geladen: 38476 Datenpunkte.
+Starte Pool mit 6 Kernen für 16 Aufgaben...
+------------------------------------------------------------
+------------------------------------------------------------
+Alle Aufgaben beendet in 98.26 Sekunden.
+
+Ergebnisse Übersicht:
+     T0    alpha   final_loss   duration
+2    80  0.99900   569.815403  19.742515
+7   100  0.99995   573.730405  81.146826
+15  200  0.99995   579.969661  78.333077
+5   100  0.99500   935.076174   4.092463
+3    80  0.99995  1177.574464  66.846153
+
+BESTES Fine-Tuning Ergebnis: Loss 569.82
+Plot gespeichert: all_losses.png
+Plot gespeichert: best_loss.png
+Plot gespeichert: final_result_comparison.png
+
+============================================================
+OPTIMIERTE PARAMETER (T0, Ts, Td)
+============================================================
+Zyklus 15: T0 =  1913.58 | Ts =   2.08 | Td =   4.18
+Zyklus 16: T0 =  1923.13 | Ts =   2.45 | Td =   4.56
+Zyklus 17: T0 =  1933.81 | Ts =   1.93 | Td =   4.38
+Zyklus 18: T0 =  1943.89 | Ts =   1.80 | Td =   4.34
+Zyklus 19: T0 =  1954.26 | Ts =   1.40 | Td =   3.90
+Zyklus 20: T0 =  1964.09 | Ts =   2.54 | Td =   5.25
+Zyklus 21: T0 =  1976.29 | Ts =   1.68 | Td =   4.21
+Zyklus 22: T0 =  1986.37 | Ts =   1.67 | Td =   4.05
+Zyklus 23: T0 =  1996.32 | Ts =   2.13 | Td =   4.69
+Zyklus 24: T0 =  2009.16 | Ts =   2.48 | Td =   4.24
+============================================================

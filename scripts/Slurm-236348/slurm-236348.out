@@ -1,0 +1,17 @@
+Initialisiere Daten und Prozesse...
+Daten geladen: 38476 Datenpunkte.
+Starte Pool mit 6 Kernen für 12 Aufgaben...
+------------------------------------------------------------
+------------------------------------------------------------
+Alle Aufgaben beendet in 20.51 Sekunden.
+
+Ergebnisse Übersicht:
+    T0  alpha   final_loss   duration
+8  150  0.999   571.273697  17.468071
+2   80  0.999  1178.529615  17.189204
+7  150  0.995  1342.805276   3.880682
+1   80  0.995  3111.795624   3.776561
+5  100  0.999  3577.148637   5.485335
+
+BESTES Fine-Tuning Ergebnis: Loss 571.27
+Parameter: T0=150, alpha=0.999
