@@ -1,0 +1,34 @@
+--- Starting Regression Analysis (Task 3) ---
+SUCCESS: Found 'final_params.npy'. Loading optimized parameters...
+
+Data Table (First 5 rows):
+   Cycle           T0        Ts        Td   Amplitude
+0     15  1913.624292  2.045191  4.125597  149.696459
+1     16  1923.156786  2.436473  4.545383  128.033357
+2     17  1933.769656  1.970208  4.440802  186.897742
+3     18  1943.964016  1.750305  4.262650  218.191250
+4     19  1954.306723  1.385688  3.858692  285.269087
+
+Analysis: Amplitude vs Ts
+Equation: y = -120.6363x + 429.2054
+R-squared: 0.8592
+Plot saved to regression_Ts_vs_Amp.png
+
+Analysis: Td vs Ts
+Equation: y = 0.7819x + 2.8003
+R-squared: 0.5845
+Plot saved to regression_Ts_vs_Td.png
+
+========================================
+LITERATURE COMPARISON
+========================================
+
+Analysis: Td vs Amplitude
+Equation: y = -0.0040x + 5.1293
+R-squared: 0.2653
+Plot saved to regression_Amp_vs_Td.png
+Your Slope: -0.00405 Years/SN
+Literature: -0.02000 Years/SN
+Note: Slope is shallower than literature standard.
+
+Done.
