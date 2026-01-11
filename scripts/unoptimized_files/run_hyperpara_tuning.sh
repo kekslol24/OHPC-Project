@@ -6,7 +6,7 @@
 #SBATCH --constraint=rhel8
 #SBATCH --nodes=1
 #SBATCH --ntasks-per-node=1
-#SBATCH --cpus-per-task=6
+#SBATCH --cpus-per-task=32
 #SBATCH --mem=64G
 ## SBATCH --gres=gpu:l40s:1
 
@@ -14,4 +14,4 @@
 source /cfs/earth/scratch/vollmflo/exercises-2025/init_micromamba.sh
 micromamba activate ultralytics
 
-python parameter_optimization.py
+python hyperpara_tuning.py

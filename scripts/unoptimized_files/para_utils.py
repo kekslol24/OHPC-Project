@@ -4,8 +4,8 @@ import random
 
 def solar_model(NUM_CYCLES, t_array, params):
     """
-    Berechnet das Modell für alle Zeitpunkte t.
-    params: Liste [T0_1, Ts_1, Td_1, T0_2, Ts_2, Td_2, ...] (30 Werte)
+    calculates the model for all 30 Parameters.
+    params: Liste [T0_1, Ts_1, Td_1, T0_2, Ts_2, Td_2, ...]
     """
     x_model = np.zeros_like(t_array)
     
@@ -15,18 +15,18 @@ def solar_model(NUM_CYCLES, t_array, params):
         Ts = params[idx+1]
         Td = params[idx+2]
         
-        # Bestimme das Zeitfenster für diesen Zyklus
+        # define timeframe for current cycle
         start_t = T0
         
         if k < NUM_CYCLES - 1:
-            end_t = params[idx + 3] # T0 des nächsten Zyklus
+            end_t = params[idx + 3] # T0 of next cycle
             mask = (t_array >= start_t) & (t_array < end_t)
         else:
-            mask = (t_array >= start_t) # Letzter Zyklus bis Ende
+            mask = (t_array >= start_t) # last cycle until end
             
         if np.any(mask):
             dt = t_array[mask] - T0
-            # Schutz vor Division durch Null oder negativen Werten (Overflow Prevention)
+            # check for division through 0
             Ts = max(Ts, 1e-5)
             Td = max(Td, 1e-5)
             
@@ -38,9 +38,9 @@ def solar_model(NUM_CYCLES, t_array, params):
 
 def mse_loss(y_true, y_pred):
     """
-    Loss function (Pure MSE without penalty).
-    y_true: Reale Daten (Sunspot Numbers)
-    y_pred: Modell Vorhersage
+    Loss functionn.
+    y_true: Real data (Sunspot Numbers)
+    y_pred: Model predictions
     """
     return np.mean((y_true - y_pred)**2)
 
@@ -48,23 +48,29 @@ def mse_loss(y_true, y_pred):
 # SIMULATED ANNEALING IMPLEMENTIERUNG
 # ------------------------------------------------------------------------------
 
-def get_temperature(sched_type, T0, i, alpha):
-    """Berechnet die Temperatur basierend auf dem Schedule."""
-    if sched_type == 'exp':
-        return T0 * (alpha ** i)
-    elif sched_type == 'lin':
-        temp = T0 - alpha * i
-        return max(temp, 1e-10) 
-    elif sched_type == 'log':
-        if i == 0: return T0
-        return (T0 * alpha) / math.log(1 + i)
-    return T0
+# def get_temperature(sched_type, T0, i, alpha):
+#     """Berechnet die Temperatur basierend auf dem Schedule."""
+#     if sched_type == 'exp':
+#         return T0 * (alpha ** i)
+#     elif sched_type == 'lin':
+#         temp = T0 - alpha * i
+#         return max(temp, 1e-10) 
+#     elif sched_type == 'log':
+#         if i == 0: return T0
+#         return (T0 * alpha) / math.log(1 + i)
+#     return T0
 
-def simulated_annealing(NUM_CYCLES, t_data, y_data, initial_params, schedule_type, 
+def simulated_annealing(NUM_CYCLES, t_data, y_data, initial_params, 
                         initial_temp, cooling_param, max_iter=2000):
+    
+    # Mapping of arguments for T0 and alpha
+    T0 = initial_temp
+    alpha = cooling_param
     
     current_params = np.array(initial_params)
     
+    # Initial model + mse calculations
+
     y_current_pred = solar_model(NUM_CYCLES, t_data, current_params)
     current_loss = mse_loss(y_data, y_current_pred)
     
@@ -74,13 +80,13 @@ def simulated_annealing(NUM_CYCLES, t_data, y_data, initial_params, schedule_typ
     loss_history = []
     
     for i in range(max_iter):
-        # 1. Temperatur berechnen
-        T = get_temperature(schedule_type, initial_temp, i, cooling_param)
+
+        T = T0 * (alpha ** i)
         
-        if T <= 1e-8: # Abbruch wenn zu kalt
+        if T <= 1e-8: # checkpoint so no divisions through 0
             break
             
-        # 2. Nachbar vorschlagen (Perturbation)
+        # perturbation so we can explore the surroundings to escape local minimas
         new_params = np.copy(current_params)
         idx_to_change = random.randint(0, len(new_params)-1)
         
@@ -90,22 +96,22 @@ def simulated_annealing(NUM_CYCLES, t_data, y_data, initial_params, schedule_typ
         else:
              new_params[idx_to_change] += np.random.normal(0, 0.05) 
         
-        # 3. Loss berechnen
+        # Loss calculation
         y_new_pred = solar_model(NUM_CYCLES, t_data, new_params)
         new_loss = mse_loss(y_data, y_new_pred)
         
-        # 4. Akzeptanz-Entscheidung
+        # apply metropolis criterion
         delta_E = new_loss - current_loss
         
         if delta_E < 0:
-            # Besser: Immer akzeptieren
+            
             current_params = new_params
             current_loss = new_loss
             if new_loss < best_loss:
                 best_loss = new_loss
                 best_params = np.copy(new_params)
         else:
-            # Schlechter: Akzeptieren mit Wahrscheinlichkeit
+            # accept with probability
             prob = math.exp(-delta_E / T)
             if random.random() < prob:
                 current_params = new_params
