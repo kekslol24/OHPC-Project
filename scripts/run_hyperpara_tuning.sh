@@ -14,4 +14,4 @@
 source /cfs/earth/scratch/vollmflo/exercises-2025/init_micromamba.sh
 micromamba activate ultralytics
 
-python parallelization_loss.py
+python hyperpara_tuning.py
