@@ -1,0 +1,30 @@
+--- Starting Regression Analysis ---
+
+Calculated Data:
+   Cycle    Ts    Td  Amplitude
+0     15  2.08  4.18     148.57
+1     16  2.45  4.56     127.44
+2     17  1.93  4.38     189.47
+3     18  1.80  4.34     213.87
+4     19  1.40  3.90     285.48
+5     20  2.54  5.25     157.17
+6     21  1.68  4.21     231.02
+7     22  1.67  4.05     216.36
+8     23  2.13  4.69     178.36
+9     24  2.48  4.24     107.53
+
+Data saved to final_cycle_parameters.csv
+
+Analysis: Amplitude vs Ts
+Equation: y = -127.3885x + 442.3415
+R-squared: 0.8661
+Correlation: -0.9306
+Plot saved to regression_Ts_vs_Amplitude.png
+
+Analysis: Td vs Ts
+Equation: y = 0.7104x + 2.9478
+R-squared: 0.5226
+Correlation: 0.7229
+Plot saved to regression_Ts_vs_Td.png
+
+Done.
