@@ -9,12 +9,6 @@ def solar_model(NUM_CYCLES, t_array, params):
     """
     x_model = np.zeros_like(t_array)
     
-    # Sortieren ist wichtig, falls der Optimierer die T0s durcheinander bringt,
-    # aber laut Aufgabe optimieren wir T0 auch. 
-    # Um die stückweise Definition einzuhalten (T0_k <= t < T0_k+1),
-    # verlassen wir uns darauf, dass T0_k < T0_k+1 bleibt oder sortieren implizit.
-    # Hier implementieren wir es strikt nach Index k.
-    
     for k in range(NUM_CYCLES):
         idx = k * 3
         T0 = params[idx]
@@ -32,42 +26,23 @@ def solar_model(NUM_CYCLES, t_array, params):
             
         if np.any(mask):
             dt = t_array[mask] - T0
-            # Schutz vor Division durch Null oder negativen Werten im Exponenten (Overflow)
+            # Schutz vor Division durch Null oder negativen Werten (Overflow Prevention)
             Ts = max(Ts, 1e-5)
             Td = max(Td, 1e-5)
             
             val = (dt / Ts)**2 * np.exp(- (dt / Td)**2)
-            x_model[mask] = val * 100 # Skalierungsfaktor (Amplitude ist implizit im Modell ~1/e * Ts/Td, hier angepasst an Daten)
-            # Hinweis: Die Formel in der Folie hat keine explizite Amplitude A. 
-            # Die Amplitude wird durch das Verhältnis (Td/Ts)^2 gesteuert.
-            # Da unsere y_data bis 200 gehen, müssen wir sicherstellen, dass das Modell diese Werte erreichen kann.
-            # Die Formel (t/Ts)^2 * exp(-(t/Td)^2) hat Max bei t=Td. Max Wert = (Td/Ts)^2 * exp(-1).
-            # Damit Max=150 ist, muss (Td/Ts)^2 * 0.367 ~ 150 sein.
+
+            x_model[mask] = val
             
     return x_model
 
-def mse_loss(NUM_CYCLES, params, t_data, y_data):
-    """Berechnet Mean Squared Error."""
-    # Constraint Check: T0 müssen aufsteigend sein
-    # Wir addieren eine Strafe (Penalty), wenn T0_k >= T0_k+1
-    penalty = 0
-    for k in range(NUM_CYCLES - 1):
-        idx = k * 3
-        if params[idx] >= params[idx+3]:
-            penalty += 100000 + (params[idx] - params[idx+3])**2
-            
-    # Constraint Check: Ts und Td müssen positiv sein
-    for k in range(NUM_CYCLES):
-        idx = k * 3
-        if params[idx+1] <= 0 or params[idx+2] <= 0:
-            penalty += 10000
-            
-    if penalty > 0:
-        return penalty
-
-    y_pred = solar_model(NUM_CYCLES, t_data, params)
-    mse = np.mean((y_data - y_pred)**2)
-    return mse
+def mse_loss(y_true, y_pred):
+    """
+    Loss function (Pure MSE without penalty).
+    y_true: Reale Daten (Sunspot Numbers)
+    y_pred: Modell Vorhersage
+    """
+    return np.mean((y_true - y_pred)**2)
 
 # ------------------------------------------------------------------------------
 # SIMULATED ANNEALING IMPLEMENTIERUNG
@@ -78,12 +53,9 @@ def get_temperature(sched_type, T0, i, alpha):
     if sched_type == 'exp':
         return T0 * (alpha ** i)
     elif sched_type == 'lin':
-        # alpha fungiert hier als Abkühlrate pro Schritt
         temp = T0 - alpha * i
-        return max(temp, 1e-10) # Vermeide 0 oder negativ
+        return max(temp, 1e-10) 
     elif sched_type == 'log':
-        # alpha ist hier ein Skalierungsfaktor, oft c
-        # T = c / log(1 + i)
         if i == 0: return T0
         return (T0 * alpha) / math.log(1 + i)
     return T0
@@ -92,39 +64,35 @@ def simulated_annealing(NUM_CYCLES, t_data, y_data, initial_params, schedule_typ
                         initial_temp, cooling_param, max_iter=2000):
     
     current_params = np.array(initial_params)
-    current_loss = mse_loss(NUM_CYCLES, current_params, t_data, y_data)
+    
+    y_current_pred = solar_model(NUM_CYCLES, t_data, current_params)
+    current_loss = mse_loss(y_data, y_current_pred)
     
     best_params = np.copy(current_params)
     best_loss = current_loss
     
     loss_history = []
-    temp_history = []
     
     for i in range(max_iter):
         # 1. Temperatur berechnen
         T = get_temperature(schedule_type, initial_temp, i, cooling_param)
-        temp_history.append(T)
         
         if T <= 1e-8: # Abbruch wenn zu kalt
             break
             
         # 2. Nachbar vorschlagen (Perturbation)
-        # Wir ändern zufällig einen Parameter leicht
         new_params = np.copy(current_params)
         idx_to_change = random.randint(0, len(new_params)-1)
         
-        # Stärke der Änderung (Noise) kann auch von T abhängen, hier fixiert oder T-skaliert
-        # Folie 27: "high-dimensional... crucial to choose good starting values"
-        sigma = 0.1 # Standardabweichung für Änderung
-        
         # Unterscheidung: T0 (Jahre) vs Ts/Td (Parameter)
         if idx_to_change % 3 == 0: # Es ist ein T0
-             new_params[idx_to_change] += np.random.normal(0, 0.5) # Jahr ändern
+             new_params[idx_to_change] += np.random.normal(0, 0.5) 
         else:
-             new_params[idx_to_change] += np.random.normal(0, 0.05) # Form-Parameter ändern
+             new_params[idx_to_change] += np.random.normal(0, 0.05) 
         
         # 3. Loss berechnen
-        new_loss = mse_loss(NUM_CYCLES, new_params, t_data, y_data)
+        y_new_pred = solar_model(NUM_CYCLES, t_data, new_params)
+        new_loss = mse_loss(y_data, y_new_pred)
         
         # 4. Akzeptanz-Entscheidung
         delta_E = new_loss - current_loss
@@ -137,7 +105,7 @@ def simulated_annealing(NUM_CYCLES, t_data, y_data, initial_params, schedule_typ
                 best_loss = new_loss
                 best_params = np.copy(new_params)
         else:
-            # Schlechter: Akzeptieren mit Wahrscheinlichkeit exp(-deltaE / T)
+            # Schlechter: Akzeptieren mit Wahrscheinlichkeit
             prob = math.exp(-delta_E / T)
             if random.random() < prob:
                 current_params = new_params

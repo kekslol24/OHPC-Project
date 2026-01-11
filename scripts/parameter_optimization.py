@@ -16,34 +16,15 @@ from para_utils import solar_model, mse_loss, simulated_annealing
 # KONFIGURATION & WERTE AUS TASK 1
 # ------------------------------------------------------------------------------
 
-# Deine besten Hyperparameter aus Task 1 (laut deinem Log)
-BEST_HYPER_TEMP = 80.0       # T0 (Initial Temp)
-BEST_HYPER_ALPHA = 0.99995   # Alpha
+# In Task 2:
+data = np.load('best_hyperpara.npy', allow_pickle=True).item()
 
-# Deine optimierten Parameter aus Task 1 (aus deinem Log kopiert)
-# Diese dienen als "Center" für die Variationen (Noise Injection)
-BEST_PARAMS_TASK1 = [
-    # Zyklus 15
-    1913.51, 2.12, 4.24,
-    # Zyklus 16
-    1923.13, 2.38, 4.48,
-    # Zyklus 17
-    1933.84, 1.94, 4.39,
-    # Zyklus 18
-    1943.99, 1.76, 4.27,
-    # Zyklus 19
-    1954.31, 1.40, 3.89,
-    # Zyklus 20
-    1964.00, 2.61, 5.38,
-    # Zyklus 21
-    1976.29, 1.65, 4.17,
-    # Zyklus 22
-    1986.43, 1.62, 3.98,
-    # Zyklus 23
-    1996.22, 2.15, 4.75,
-    # Zyklus 24
-    2008.90, 2.70, 4.50
-]
+# Zugriff auf die Werte:
+BEST_HYPER_TEMP = data['T0']
+BEST_HYPER_ALPHA = data['alpha']
+BEST_PARAMS_TASK1 = data['opt_params']
+
+print(f"Geladen: T0={BEST_HYPER_TEMP}, alpha={BEST_HYPER_ALPHA}")
 
 START_CYCLE = 15 
 NUM_CYCLES = 10
@@ -154,10 +135,9 @@ if __name__ == "__main__":
     
     # 5. Finales Modell berechnen
     # Aufruf deiner solar_model Funktion mit NUM_CYCLES
+
     y_fit = solar_model(NUM_CYCLES, t_data, center_of_mass_params)
-    
-    # Aufruf deiner mse_loss Funktion mit NUM_CYCLES zur Kontrolle
-    final_mse = mse_loss(NUM_CYCLES, center_of_mass_params, t_data, y_data)
+    final_mse = mse_loss(y_data, y_fit)
     print(f"MSE des gemittelten Modells (Center of Mass): {final_mse:.2f}")
 
     # 6. Plotting

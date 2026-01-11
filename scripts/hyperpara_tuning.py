@@ -7,7 +7,7 @@ import time
 
 # Importiere deine Logik-Funktionen
 # Stelle sicher, dass para_utils.py im selben Verzeichnis liegt
-from para_utils import solar_model, mse_loss, simulated_annealing
+from para_utils import simulated_annealing
 
 # ------------------------------------------------------------------------------
 # KONFIGURATION & DATEN
@@ -147,7 +147,7 @@ if __name__ == "__main__":
     plt.xlabel("Iteration")
     plt.ylabel("MSE Loss")
     plt.yscale('log')
-    plt.grid(True, which="both", alpha=0.3)
+    # plt.grid(True, which="both", alpha=0.3)
     
     # Legende außerhalb des Plots platzieren (rechts oben)
     plt.legend(bbox_to_anchor=(1.05, 1), loc='upper left', borderaxespad=0.)
@@ -164,26 +164,9 @@ if __name__ == "__main__":
     plt.xlabel("Iteration")
     plt.ylabel("MSE Loss")
     plt.yscale('log')
-    plt.grid(True, which="both", alpha=0.3)
+    # plt.grid(True, which="both", alpha=0.3)
     plt.savefig('best_loss.png')
     print("Plot gespeichert: best_loss.png")
-
-    # PLOT 3: Daten vs Initial vs Best Fit
-    y_initial = solar_model(NUM_CYCLES, t_data, init_p_folie)
-    y_best = solar_model(NUM_CYCLES, t_data, best_result['opt_params'])
-
-    plt.figure(figsize=(15, 7))
-    plt.plot(t_data, y_data, 'k.', markersize=2, alpha=0.3, label='Reale Daten')
-    # plt.plot(t_data, y_initial, color='green', linestyle='--', linewidth=1.5, alpha=0.7, label='Initial Guess')
-    plt.plot(t_data, y_best, color='red', linewidth=2, label=f'SA Optimiert (Loss: {best_result["final_loss"]:.1f})')
-    
-    plt.title("Ergebnis-Vergleich: Initialisierung vs. Optimierung")
-    plt.xlabel("Jahr")
-    plt.ylabel("Sunspot Number (SN)")
-    plt.legend(loc='upper right', frameon=True, framealpha=0.9)
-    plt.grid(True, alpha=0.3)
-    plt.savefig('final_result_comparison.png')
-    print("Plot gespeichert: final_result_comparison.png")
 
     # --------------------------------------------------------------------------
     # PARAMETER AUSGABE
@@ -203,5 +186,19 @@ if __name__ == "__main__":
               f"T0 = {p_cyc[0]:8.2f} | "
               f"Ts = {p_cyc[1]:6.2f} | "
               f"Td = {p_cyc[2]:6.2f}")
-    
     print("="*60)
+
+
+    # --------------------------------------------------------------------------
+    # SPEICHERN
+    # --------------------------------------------------------------------------
+    # Wir verpacken alles Wichtige in ein Dictionary.
+    # Das erleichtert das Laden in Task 2 enorm.
+    save_data = {
+        'T0': best_result['T0'],       # Bester Hyperparameter T0
+        'alpha': best_result['alpha'], # Bester Hyperparameter alpha
+        'opt_params': best_result['opt_params'] # Die 30 optimierten Parameter (Start für Task 2)
+    }
+
+    # Speichern als .npy Datei
+    np.save("best_hyperpara.npy", save_data)
