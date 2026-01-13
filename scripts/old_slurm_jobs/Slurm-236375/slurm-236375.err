@@ -227,3 +227,4 @@
         raise web.HTTPError(403)
     tornado.web.HTTPError: HTTP 403: Forbidden
 [W 2026-01-11 18:48:21.298 ServerApp] 403 GET /api/kernelspecs?1768153701294 (@192.168.32.71) 1.91ms referer=None
+slurmstepd: error: *** JOB 236375 ON node301 CANCELLED AT 2026-01-11T21:14:33 DUE TO TIME LIMIT ***

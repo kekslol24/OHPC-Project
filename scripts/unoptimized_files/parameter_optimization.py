@@ -81,7 +81,7 @@ def run_calibration_run(args):
 if __name__ == "__main__":
     np.random.seed(1234) # to recieve similar data we set a seed, if true pseudo-randomness wants to be achieved use "*" instead of a number
     
-    df = pd.read_csv('../data/data_Team1.csv') 
+    df = pd.read_csv('../../data/data_Team1.csv') 
 
     df = df.sort_values('Time').dropna(subset=['Time', 'SN'])
     t_data = df["Time"].values
