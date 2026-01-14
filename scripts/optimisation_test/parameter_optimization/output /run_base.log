@@ -1,0 +1,27 @@
+Loaded: T0=80, alpha=0.99995
+Data loaded: 38476points.
+Creating 10 optimization runs with varying starting conditions.
+Starting pool with 10 cores.
+------------------------------------------------------------
+Calibration finished in 94.48s.
+------------------------------------------------------------
+Statistics of (over 10 Runs):
+Min Loss:  572.20
+Max Loss:  852.84
+Mean Loss: 601.74
+------------------------------------------------------------
+MSE of mean model (Center of Mass): 572.15
+Plot saved as: task2_final_fit.png
+Parameters saved as 'final_params.npy'.
+
+FINAL PARAMETERS (Center of Mass):
+Cycle 15: T0=1913.58(±0.13), Ts=0.21(±0.00), Td=4.14(±0.08)
+Cycle 16: T0=1923.11(±0.20), Ts=0.24(±0.01), Td=4.52(±0.13)
+Cycle 17: T0=1933.71(±0.18), Ts=0.20(±0.01), Td=4.51(±0.20)
+Cycle 18: T0=1943.95(±0.10), Ts=0.18(±0.01), Td=4.31(±0.13)
+Cycle 19: T0=1954.29(±0.08), Ts=0.14(±0.00), Td=3.87(±0.10)
+Cycle 20: T0=1963.94(±0.29), Ts=0.26(±0.01), Td=5.34(±0.07)
+Cycle 21: T0=1976.37(±0.21), Ts=0.16(±0.01), Td=4.14(±0.22)
+Cycle 22: T0=1986.48(±0.07), Ts=0.16(±0.00), Td=3.94(±0.05)
+Cycle 23: T0=1996.33(±0.10), Ts=0.21(±0.00), Td=4.72(±0.05)
+Cycle 24: T0=2009.05(±0.14), Ts=0.26(±0.02), Td=4.34(±0.16)

@@ -5,17 +5,15 @@ import multiprocessing as mp
 import matplotlib.pyplot as plt
 import os
 
-# Updated import to match your filename
+# Import the exact same engine for Task 2
 from para_utils_optimized import simulated_annealing_numba 
 
-# ------------------------------------------------------------------------------
-# SETUP
-# ------------------------------------------------------------------------------
-# We use 32 tasks to ensure that when we test 32 cores, every core has work.
-NUM_BENCHMARK_TASKS = 32  
-ITERATIONS = 10000        # Kept high as requested
 
-# Load data (Double check this path matches your cluster!)
+# SETUP
+NUM_CALIBRATION_RUNS = 32  
+ITERATIONS = 10000        
+
+# Load Data 
 DATA_PATH = '../../data/data_Team1.csv' 
 try:
     df = pd.read_csv(DATA_PATH)
@@ -26,107 +24,115 @@ except Exception as e:
     print(f"Error loading data: {e}")
     exit(1)
 
-# Load best params from Task 1 (or use defaults if file not ready yet)
 try:
     data = np.load('best_hyperpara.npy', allow_pickle=True).item()
     BEST_HYPER_TEMP = data['T0']
     BEST_HYPER_ALPHA = data['alpha']
-    # Create a dummy starting param set based on the shape of loaded params
-    # (We copy this for every worker anyway)
-    START_PARAMS = data['opt_params']
+    BEST_PARAMS_TASK1 = data['opt_params']
+    print(f"Loaded Hyperparams: T0={BEST_HYPER_TEMP}, Alpha={BEST_HYPER_ALPHA}")
 except:
-    print("Warning: best_hyperpara.npy not found. Using defaults for benchmarking.")
+    print("Warning: 'best_hyperpara.npy' not found. Using dummy defaults.")
     BEST_HYPER_TEMP = 100.0
     BEST_HYPER_ALPHA = 0.99
-    # Dummy params for 10 cycles (30 params)
-    START_PARAMS = np.zeros(30) 
+    BEST_PARAMS_TASK1 = np.ones(30) # Dummy
 
-# ------------------------------------------------------------------------------
-# WORKER FUNCTION
-# ------------------------------------------------------------------------------
-def benchmark_worker(args):
+
+# HELPER: NOISE INJECTION 
+def add_noise(params, noise_scale_t0=0.3, noise_scale_shape=0.1):
+    params = np.array(params, dtype=float)
+    noisy_params = params.copy()
+    for i in range(len(params)):
+        if i % 3 == 0: # T0
+            noise = (np.random.rand() - 0.5) * 2 * noise_scale_t0 
+        else: # Ts or Td
+            val = params[i]
+            noise = (np.random.rand() - 0.5) * 2 * noise_scale_shape * val
+        noisy_params[i] += noise
+    return noisy_params
+
+# WORKER FUNCTION (Real Calibration Run)
+def calibration_worker(args):
     """
-    Standard worker function for the scaling test.
+    Runs a single calibration instance (Task 2 logic).
     """
-    idx, params_copy = args
+    run_id, start_params = args
     
-    # Unique seed per process to ensure legitimate calculation effort
-    np.random.seed(idx + 5000)
+    # Unique seed so every run is scientifically distinct
+    np.random.seed(run_id + 9999)
     
-    # Warmup (Crucial for Numba)
+    # Warmup Numba (don't count this in timing)
     _ = simulated_annealing_numba(
-        10, t_data, y_data, params_copy, 100.0, 0.8, 2
+        10, t_data, y_data, start_params, 100.0, 0.8, 2
     )
     
-    # Run full optimization
+    # The actual work
     _, _, _ = simulated_annealing_numba(
         10, 
         t_data, 
         y_data, 
-        params_copy, 
+        start_params, 
         BEST_HYPER_TEMP, 
         BEST_HYPER_ALPHA, 
         ITERATIONS
     )
     return True
 
-# ------------------------------------------------------------------------------
+
 # MAIN SCALING LOOP
-# ------------------------------------------------------------------------------
 if __name__ == "__main__":
     
-    # Define core counts to test: 1 (Serial), then powers of 2 up to 32
+    # We test these core counts
     core_counts = [1, 2, 4, 8, 16, 32]
     wall_times = []
     
-    print(f"Starting Scaling Analysis...")
-    print(f"Total Tasks: {NUM_BENCHMARK_TASKS}")
-    print(f"Iterations per Task: {ITERATIONS}")
-    print("-" * 60)
+    print("=" * 60)
+    print(f"STARTING SCALING ANALYSIS (Task 2 Logic)")
+    print(f"Total Calibration Runs per Test: {NUM_CALIBRATION_RUNS}")
+    print(f"Iterations per Run: {ITERATIONS}")
+    print("=" * 60)
     
-    # Prepare task list
-    tasks = [(i, START_PARAMS.copy()) for i in range(NUM_BENCHMARK_TASKS)]
 
+    tasks = []
+    np.random.seed(42) # Fixed seed for reproducibility of start conditions
+    for i in range(NUM_CALIBRATION_RUNS):
+        noisy_p = add_noise(BEST_PARAMS_TASK1)
+        tasks.append((i, noisy_p))
+        
+    # The Loop
     for n_cores in core_counts:
-        print(f"Testing with {n_cores} cores...", end=" ", flush=True)
+        print(f"Running on {n_cores} cores...", end=" ", flush=True)
         
         start_time = time.time()
         
-        # Create pool with specific number of processes
+        # This is the exact parallelization technique from Task 2
         with mp.Pool(processes=n_cores) as pool:
-            pool.map(benchmark_worker, tasks)
+            pool.map(calibration_worker, tasks)
             
-        end_time = time.time()
-        duration = end_time - start_time
-        
+        duration = time.time() - start_time
         wall_times.append(duration)
-        print(f"Done. Time: {duration:.2f}s")
+        print(f"Done. Wall Time: {duration:.2f}s")
 
-    # --------------------------------------------------------------------------
     # PLOTTING
-    # --------------------------------------------------------------------------
     print("-" * 60)
-    print("Creating scaling plot...")
+    print("Generating Plot...")
     
     plt.figure(figsize=(10, 6))
     
-    # Plot Measured Time
-    plt.plot(core_counts, wall_times, marker='o', linewidth=2, color='blue', label='Measured Time')
+    # Measured Data
+    plt.plot(core_counts, wall_times, 'o-', linewidth=2, color='blue', label='Measured Wall Time')
     
-    # Plot Ideal Scaling (Reference)
-    ideal_times = [wall_times[0] / n for n in core_counts]
-    plt.plot(core_counts, ideal_times, linestyle='--', color='gray', alpha=0.7, label='Ideal Scaling (1/N)')
+    ideal_curve = [wall_times[0] / n for n in core_counts]
+    plt.plot(core_counts, ideal_curve, '--', color='gray', alpha=0.7, label='Ideal Scaling (1/N)')
 
-    plt.title(f"Strong Scaling Analysis (Tasks={NUM_BENCHMARK_TASKS}, Iter={ITERATIONS})")
+    plt.title(f"Model Calibration Scaling (Runs={NUM_CALIBRATION_RUNS})")
     plt.xlabel("Number of Cores")
     plt.ylabel("Wall Time [s]")
-    plt.grid(True, which="both", ls="-", alpha=0.3)
     plt.xticks(core_counts)
+    plt.grid(True, alpha=0.3)
     plt.legend()
     
     plt.savefig('scaling_plot.png')
-    print("Plot saved as 'scaling_plot.png'")
+    print("Saved 'scaling_plot.png'")
     
-    # Save raw data for report
-    results_df = pd.DataFrame({'Cores': core_counts, 'Time': wall_times})
-    results_df.to_csv('scaling_results.csv', index=False)
+    # Save raw data CSV
+    pd.DataFrame({'Cores': core_counts, 'Time': wall_times}).to_csv('scaling_data.csv', index=False)
