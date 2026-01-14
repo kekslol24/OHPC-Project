@@ -6,7 +6,7 @@
 #SBATCH --constraint=rhel8
 #SBATCH --nodes=1
 #SBATCH --ntasks-per-node=1
-#SBATCH --cpus-per-task=32
+#SBATCH --cpus-per-task=10
 #SBATCH --mem=64G
 ## SBATCH --gres=gpu:l40s:1
 
