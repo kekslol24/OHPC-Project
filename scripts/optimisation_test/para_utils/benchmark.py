@@ -4,14 +4,13 @@ import pandas as pd
 import sys
 import os
 
-# Import your modules
+# Import modules
 import para_utils
 import para_utils_optimized
 
-# ------------------------------------------------------------------------------
-# 1. LOAD REAL DATA
-# ------------------------------------------------------------------------------
-DATA_PATH = '/cfs/earth/scratch/rimanmi1/OHPC-Project/data/data_Team1.csv'
+
+# LOAD DATA
+DATA_PATH = '../../../data/data_Team1.csv'
 PARAM_FILE = 'best_hyperpara.npy' 
 
 print(f"Loading data from: {DATA_PATH}")
@@ -29,23 +28,16 @@ y_data = np.ascontiguousarray(df['SN'].values, dtype=np.float64)
 NUM_CYCLES = 10 
 print(f"Data loaded: {len(t_data)} points.")
 
-# ------------------------------------------------------------------------------
-# 2. LOAD PARAMETERS (CORRECTED FOR DICTIONARY)
-# ------------------------------------------------------------------------------
+
+# LOAD PARAMETERS 
 print(f"Loading parameters from: {PARAM_FILE}")
 if not os.path.exists(PARAM_FILE):
     print(f"ERROR: {PARAM_FILE} not found in current directory.")
     sys.exit(1)
 
 try:
-    # Your .npy contains a dictionary {'T0':..., 'alpha':..., 'opt_params':...}
-    # We must use allow_pickle=True to load the dictionary object
     loaded_data = np.load(PARAM_FILE, allow_pickle=True)
-    
-    # Extract the dictionary from the 0-d numpy array
     params_dict = loaded_data.item()
-    
-    # Extract the actual model parameters
     initial_params = params_dict['opt_params']
     
     # Ensure it's a float64 array
@@ -58,15 +50,11 @@ except Exception as e:
     sys.exit(1)
 
 # SA Settings for the Benchmark
-# We use the hyperparams from your file to be realistic, 
-# though for timing purely the iteration count matters.
 T0_bench = params_dict.get('T0', 100.0)
 alpha_bench = params_dict.get('alpha', 0.99)
-ITERATIONS = 2000  # High enough to get a very stable average time
+ITERATIONS = 2000  
 
-# ------------------------------------------------------------------------------
-# 3. BENCHMARK: Baseline (Standard Python)
-# ------------------------------------------------------------------------------
+# BENCHMARK: Baseline (Standard Python)
 print(f"\n--- Starting Baseline Run ({ITERATIONS} iterations) ---")
 start_time = time.time()
 
@@ -82,9 +70,7 @@ time_per_iter_base = duration_baseline / ITERATIONS
 print(f"Baseline Total Time: {duration_baseline:.4f} s")
 print(f"Baseline Time/Iter:  {time_per_iter_base:.6f} s")
 
-# ------------------------------------------------------------------------------
-# 4. BENCHMARK: Optimized (Numba)
-# ------------------------------------------------------------------------------
+# BENCHMARK: Optimized (Numba)
 print(f"\n--- Starting Optimized Run ({ITERATIONS} iterations) ---")
 
 # Warmup to trigger JIT compilation
@@ -107,9 +93,7 @@ time_per_iter_opt = duration_opt / ITERATIONS
 print(f"Optimized Total Time: {duration_opt:.4f} s")
 print(f"Optimized Time/Iter:  {time_per_iter_opt:.6f} s")
 
-# ------------------------------------------------------------------------------
-# 5. SUMMARY FOR REPORT
-# ------------------------------------------------------------------------------
+# SUMMARY FOR REPORT
 speedup = duration_baseline / duration_opt if duration_opt > 0 else 0
 print("\n" + "="*40)
 print(f"PERFORMANCE REPORT")

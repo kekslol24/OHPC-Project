@@ -5,9 +5,7 @@ import multiprocessing as mp
 import os
 import sys
 
-# ------------------------------------------------------------------------------
-# IMPORT YOUR ACTUAL FUNCTIONS
-# ------------------------------------------------------------------------------
+# IMPORT ACTUAL FUNCTIONS
 try:
     from hyperpara_tuning import run_optimization_task as worker_slow
     from hyperpara_tuning_optimized import run_optimization_task as worker_fast
@@ -15,13 +13,12 @@ try:
     from hyperpara_tuning import get_initial_params as get_params_slow
     from hyperpara_tuning_optimized import get_initial_params as get_params_fast
 except ImportError as e:
-    print(f"ERROR: Could not import your scripts. {e}")
+    print(f"ERROR: Could not import scripts. {e}")
     sys.exit(1)
 
-# ------------------------------------------------------------------------------
+
 # CONFIGURATION
-# ------------------------------------------------------------------------------
-DATA_PATH = '/cfs/earth/scratch/rimanmi1/OHPC-Project/data/data_Team1.csv'
+DATA_PATH = '../../../data/data_Team1.csv'
 # We increase iterations slightly to make the Python run meaningful
 ITERATIONS = 5000  
 NUM_TASKS = 16    
@@ -54,9 +51,7 @@ if __name__ == "__main__":
     tasks_slow = [(t_slow, y_slow, params_slow, 100, 0.99, ITERATIONS, i) for i in range(NUM_TASKS)]
     tasks_fast = [(t_fast, y_fast, params_fast, 100, 0.99, ITERATIONS, i) for i in range(NUM_TASKS)]
 
-    # --------------------------------------------------------------------------
-    # 1. RUN ORIGINAL (SLOW)
-    # --------------------------------------------------------------------------
+    # RUN ORIGINAL (SLOW)
     print(f"\n--- 1. BENCHMARKING ORIGINAL ---")
     with mp.Pool(processes=num_cores) as pool:
         results_slow = pool.map(worker_slow, tasks_slow)
@@ -65,9 +60,7 @@ if __name__ == "__main__":
     avg_slow = np.mean([r['duration'] for r in results_slow])
     print(f"Avg Pure Execution Time (Slow): {avg_slow:.4f} s")
 
-    # --------------------------------------------------------------------------
-    # 2. RUN OPTIMIZED (FAST)
-    # --------------------------------------------------------------------------
+    # RUN OPTIMIZED (FAST)
     print(f"\n--- 2. BENCHMARKING OPTIMIZED ---")
     with mp.Pool(processes=num_cores) as pool:
         results_fast = pool.map(worker_fast, tasks_fast)
@@ -76,9 +69,7 @@ if __name__ == "__main__":
     avg_fast = np.mean([r['duration'] for r in results_fast])
     print(f"Avg Pure Execution Time (Fast): {avg_fast:.4f} s")
 
-    # --------------------------------------------------------------------------
-    # 3. RESULTS
-    # --------------------------------------------------------------------------
+    # RESULTS
     speedup = avg_slow / avg_fast
     
     print("\n" + "="*60)

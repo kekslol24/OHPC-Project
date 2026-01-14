@@ -5,9 +5,7 @@ import multiprocessing as mp
 import os
 import sys
 
-# ------------------------------------------------------------------------------
 # IMPORT CORE FUNCTIONS
-# ------------------------------------------------------------------------------
 # We import the core logic directly to measure PURE execution time 
 # and avoid the "JIT Compilation Overhead" in the timing.
 try:
@@ -17,12 +15,11 @@ except ImportError as e:
     print(f"ERROR: Could not import helper modules. {e}")
     sys.exit(1)
 
-# ------------------------------------------------------------------------------
+
 # CONFIGURATION
-# ------------------------------------------------------------------------------
-DATA_PATH = '/cfs/earth/scratch/rimanmi1/OHPC-Project/data/data_Team1.csv'
+DATA_PATH = '../../../data/data_Team1.csv'
 ITERATIONS = 5000  # High enough to get stable timing, low enough to run quickly
-NUM_TASKS = 16     # Saturate a node (16 cores)
+NUM_TASKS = 16     
 
 # Dummy Parameters for Benchmarking
 # We use fixed constants so we don't depend on external .npy files for the test
@@ -38,19 +35,15 @@ def load_data():
     df = pd.read_csv(DATA_PATH)
     df = df.sort_values('Time').dropna(subset=['Time', 'SN'])
     
-    # Standard arrays (Python lists/numpy)
     t_std = df["Time"].values
     y_std = df['SN'].values
     
-    # Contiguous arrays (Optimized for Numba)
     t_opt = np.ascontiguousarray(df["Time"].values, dtype=np.float64)
     y_opt = np.ascontiguousarray(df['SN'].values, dtype=np.float64)
     
     return t_std, y_std, t_opt, y_opt
 
-# ------------------------------------------------------------------------------
 # WORKER 1: STANDARD (parameter_optimization.py Logic)
-# ------------------------------------------------------------------------------
 def worker_standard(args):
     t_data, y_data, init_params = args
     
@@ -63,13 +56,12 @@ def worker_standard(args):
     duration = time.time() - start_time
     return duration
 
-# ------------------------------------------------------------------------------
+
 # WORKER 2: OPTIMIZED (parameter_optimization_optimized.py Logic)
-# ------------------------------------------------------------------------------
 def worker_optimized(args):
     t_data, y_data, init_params = args
     
-    # 1. JIT WARMUP (Critical Step!)
+    # JIT WARMUP
     # We run a tiny dummy version to force Numba to compile.
     # We do NOT include this in the timing.
     _ = simulated_annealing_numba(
@@ -77,7 +69,7 @@ def worker_optimized(args):
         100.0, 0.8, max_iter=2
     )
     
-    # 2. MEASURE PURE EXECUTION
+    # MEASURE PURE EXECUTION
     start_time = time.time()
     _ = simulated_annealing_numba(
         NUM_CYCLES, t_data, y_data, init_params, 
@@ -86,11 +78,9 @@ def worker_optimized(args):
     duration = time.time() - start_time
     return duration
 
-# ------------------------------------------------------------------------------
 # MAIN BENCHMARK
-# ------------------------------------------------------------------------------
 if __name__ == "__main__":
-    # 1. Setup
+    # Setup
     t_std, y_std, t_opt, y_opt = load_data()
     print(f"Data loaded: {len(t_std)} points")
     
@@ -104,9 +94,7 @@ if __name__ == "__main__":
     tasks_std = [(t_std, y_std, init_params) for _ in range(NUM_TASKS)]
     tasks_opt = [(t_opt, y_opt, init_params) for _ in range(NUM_TASKS)]
 
-    # --------------------------------------------------------------------------
-    # 2. RUN STANDARD
-    # --------------------------------------------------------------------------
+    # RUN STANDARD
     print(f"\n--- 1. BENCHMARKING STANDARD (Python) ---")
     
     # We time the whole pool to show "Throughput"
@@ -118,9 +106,7 @@ if __name__ == "__main__":
     avg_std = np.mean(durations_std)
     print(f"Avg Time per Task (Standard): {avg_std:.4f} s")
 
-    # --------------------------------------------------------------------------
-    # 3. RUN OPTIMIZED
-    # --------------------------------------------------------------------------
+    # RUN OPTIMIZED
     print(f"\n--- 2. BENCHMARKING OPTIMIZED (Numba) ---")
     
     pool_start = time.time()
@@ -131,9 +117,7 @@ if __name__ == "__main__":
     avg_opt = np.mean(durations_opt)
     print(f"Avg Time per Task (Optimized): {avg_opt:.4f} s")
 
-    # --------------------------------------------------------------------------
-    # 4. REPORT
-    # --------------------------------------------------------------------------
+    # REPORT
     speedup = avg_std / avg_opt
     
     print("\n" + "="*60)
