@@ -1,0 +1,22 @@
+Starting Benchmark...
+Loading data from: /cfs/earth/scratch/rimanmi1/OHPC-Project/data/data_Team1.csv
+Data loaded: 38476 points.
+Loading parameters from: best_hyperpara.npy
+Parameters loaded successfully. Shape: (30,)
+
+--- Starting Baseline Run (2000 iterations) ---
+Baseline Total Time: 1.6704 s
+Baseline Time/Iter:  0.000835 s
+
+--- Starting Optimized Run (2000 iterations) ---
+Compiling Numba functions (warmup)...
+Optimized Total Time: 1.3999 s
+Optimized Time/Iter:  0.000700 s
+
+========================================
+PERFORMANCE REPORT
+========================================
+Baseline (Python): 0.000835 s/iter
+Optimized (Numba): 0.000700 s/iter
+Speedup Factor:    1.19x
+========================================

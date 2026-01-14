@@ -1,0 +1,16 @@
+Running on 6 cores with 5000 iterations per task.
+
+--- 1. BENCHMARKING ORIGINAL ---
+Avg Pure Execution Time (Slow): 1.8485 s
+
+--- 2. BENCHMARKING OPTIMIZED ---
+Avg Pure Execution Time (Fast): 1.8261 s
+
+============================================================
+TRUE ALGORITHMIC PERFORMANCE
+============================================================
+Iterations:            5000
+Original (Python):     1.8485 s
+Optimized (Numba):     1.8261 s
+True Speedup Factor:   1.01x
+============================================================

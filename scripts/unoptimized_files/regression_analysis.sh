@@ -10,7 +10,7 @@
 #SBATCH --mem=64G
 ## SBATCH --gres=gpu:l40s:1
 
-source /cfs/earth/scratch/vollmflo/exercises-2025/init_micromamba.sh
-micromamba activate ultralytics
+source /cfs/earth/scratch/rimanmi1/exercises-2025/init_micromamba.sh
+micromamba activate /cfs/earth/scratch/rimanmi1/envs/envs/solar_env
 
 python regression_analysis.py
