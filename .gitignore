@@ -1,0 +1,16 @@
+writing/_extensions/zhaw-lsfm/zhaw-lsfm/typst-template.typ
+writing/_extensions/zhaw-lsfm/zhaw-lsfm/typst-show.typ
+writing/_extensions/zhaw-lsfm/zhaw-lsfm/shortcodes.lua
+writing/_extensions/zhaw-lsfm/zhaw-lsfm/pagebreak-filter.lua
+writing/_extensions/zhaw-lsfm/zhaw-lsfm/fonts/README.md
+writing/libs/bootstrap/bootstrap-677b520d69fcc55ab41b4b425631e74d.min.css
+writing/libs/bootstrap/bootstrap-icons.css
+writing/libs/bootstrap/bootstrap-icons.woff
+writing/libs/bootstrap/bootstrap.min.js
+writing/libs/clipboard/clipboard.min.js
+writing/libs/quarto-html/anchor.min.js
+writing/libs/quarto-html/popper.min.js
+writing/libs/quarto-html/quarto-syntax-highlighting-2486e1f0a3ee9ee1fc393803a1361cdb.css
+writing/libs/quarto-html/quarto.js
+writing/libs/quarto-html/tippy.css
+writing/libs/quarto-html/tippy.umd.min.js
