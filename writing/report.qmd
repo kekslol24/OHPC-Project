@@ -1,7 +1,7 @@
 ---
 title: |
   Optimization of Solar Cycle Models using Parallel Simulated Annealing
-institute: "Institue of Computational Life Science"
+institute: "Institute of Computational Life Science"
 lang: en
 confidential: false
 cover-image: false
@@ -17,7 +17,7 @@ supervisors:
   - title: ""
     name: Stefan Weber
 bibliography: references.bib
-link-citations: false
+link-citations: true
 csl: ieee.csl
 author: 
   - Florian V.
@@ -61,7 +61,7 @@ This project uses sunspot number data provided as part of the course materials. 
 ## Exploratory data analysis summary
 
 - **Temporal Range:** ~1913 (1912.99) to ~2020 (2019.87)
-- **Cycles range** Team 1
+- **Cycles range:** Team 1 (15 - 24)
 - **Data Volume:** 38’476 daily observations
 - **Statistic:** Mean ≈ 90.5; max daily value = 377.1
 - **Variability:** Standard deviation ≈ 72.3 (strong fluctuations)
@@ -71,7 +71,7 @@ This project uses sunspot number data provided as part of the course materials. 
 ![Data Exploration Plot of our data](_extensions//figures/data_explo.png){#fig-exploration-plot}
 
 ## Project Goals
-The objectives are to parameterize the most recent ten solar cycles using a semi-empirical modeling approach, to minimize the discrepancy between the model output and noisy daily observations through a global optimization technique, and to investigate characteristic relationships in solar cycle behavior by analyzing correlations between the resulting rise- and decay-time parameters.
+The objectives are to parameterize ten solar cycles using a semi-empirical modeling approach, to minimize the discrepancy between the model output and noisy daily observations through a global optimization technique, and to investigate characteristic relationships in solar cycle behavior by analyzing correlations between the resulting rise- and decay-time parameters.
 
 # Optimisation Problem
 The core of this project is a non-linear curve-fitting problem. We aim to find the set of parameters that allows a mathematical model to best approximate the observed time series of sunspot numbers.
@@ -160,10 +160,14 @@ The initial model guess is shown plotted against the observed data, illustrating
 
 ![Data Exploration Plot with initial guess](_extensions//figures/data_explo_guess.png){#fig-exploration-plot-guess}
 
-# Parallel Programming Technique
+# Serial vs Parallel Programming
 The computational cost of the Simulated Annealing algorithm combined with the need for extensive hyperparameter tuning, necessitates the use of parallel programming. We implemented a strategy focused on **Task Parallelism** to exploit the multi-core architecture of the computing cluster.
 
-Before deploying the application to the cluster, we evaluated whether code-level optimizations alone could improve the performance of the initial serial implementation. The baseline script was benchmarked against an optimized version—incorporating vectorization and multiprocessing-related structural changes—on a single CPU core for 1,000,000 iterations.
+## Implementation Detail
+Within the serial portion of the code, namely the objective function, NumPy was used to perform vectorized array operations. This SIMD (Single Instruction, Multiple Data) approach enables efficient computation of the mean squared error over 38'476 data points while avoiding the overhead associated with explicit Python loops.
+
+## Serial Execution
+Before deploying the application to the cluster, we evaluated whether code-level optimizations alone could improve the performance of the initial serial implementation. The baseline script was benchmarked against an optimized version. There the calibration pipeline was accelerated through code-level optimization implemented in the script `para_utils_optimized.py`. The primary computational cost arises from repeatedly evaluating the model and computing the associated error during the optimization process. To reduce interpreter overhead and improve execution efficiency, performance-critical components were implemented using just-in-time (JIT) compilation techniques, allowing computationally intensive loops to be executed as optimized native code.
 
 ```text
 ==================================================================
@@ -218,12 +222,8 @@ SPEEDUP FACTOR: 1.19x
 ==================================================================
 
 ```
-The benchmarks conducted on the OHPC cluster revealed a significant speed up between the serial and parallelization execution on the cluster. While the serial implementation required 709 seconds to complete, the parallelized version finished in 80 seconds—an 8.9x speedup
 
-## Implementation Detail
-Within the serial portion of the code, namely the objective function, NumPy was used to perform vectorized array operations. This SIMD (Single Instruction, Multiple Data) approach enables efficient computation of the mean squared error over 38'476 data points while avoiding the overhead associated with explicit Python loops.
-
-
+The benchmarks conducted on the HPC cluster revealed a significant speed up between the serial and parallelized execution aswell as in the baseline and optimized code variants. While the serial implementation required 709 seconds to complete with no improvement utilizing the more efficient code, the parallelized version finished in 80 seconds—an 8.9x speedup across multiple cores and an increase of 1.19x on purely parallel but unoptimized vs optimized code.
 
 # Results and Performance Metrics
 This section details the results of the hyperparameter optimization, the final model calibration, and the computational performance of the parallel implementation.
@@ -251,7 +251,7 @@ The resulting global model is shown in @fig-taskfit and achieves a final mean sq
 ![Model fit to data](_extensions//figures/task2_final_fit.png){#fig-taskfit}
 
 ## Physical Validation (Waldmeier Effect)
-A additionaly objective of this study was to validate the Waldmeier effect by examining the relationship between the optimized rise-time ($T_s$) and decay-time ($T_d$) parameters.  
+An additional objective of this study was to validate the Waldmeier effect by examining the relationship between the optimized rise-time ($T_s$) and decay-time ($T_d$) parameters.  
 To this end, a linear regression was performed across the ten analyzed solar cycles, as shown in @fig-reggression. @svalgaard2021waldmeier
 
 ![Regression plot](_extensions//figures/regression_Ts_vs_Td.png){#fig-reggression}
@@ -262,22 +262,20 @@ T_d = s_1 \cdot T_s + s_2
 $$
 where the slope is estimated as $s_1 = 0.02177\ \text{yr}^{-1}$.
 
-This value is in excellent agreement with the theoretical expectation of $s_1 \approx 0.02$ reported in the literature @asikainen2023prediction, providing strong evidence that the optimization procedure successfully recovers the physical asymmetry between the rise and decay phases characteristic of the solar dynamo.
+This value is in agreement with the theoretical expectation of $s_1 \approx 0.02$ reported in the literature @asikainen2023prediction, providing evidence that the optimization procedure successfully recovers the physical asymmetry between the rise and decay phases characteristic of the solar dynamo.
 
 ## Computational Performance
 Parallelization of the workflow using multiprocessing resulted in substantial performance improvements.  
-To quantify these gains, a strong-scaling analysis was conducted on the *earth-3* partition, with the number of CPU cores varied from 1 to 32.
+To quantify these gains, a scaling analysis was conducted on the *earth-3* partition, with the number of CPU cores varied from 1 to 32.
 
 ![Performance scaling plot](_extensions//figures/scaling_plot.png){#fig-performance}
 
-The scaling results demonstrate a substantial performance improvement through parallelization. The serial execution on a single core required approximately 225 s, while using 32 cores reduced the wall time to about 10 s, corresponding to a speedup of more than one order of magnitude. The measured scaling closely follows the ideal 1/N trend up to 16 cores. Beyond this point, additional cores yield only marginal reductions in execution time. 
-
-In addition to parallel execution, the calibration pipeline was further accelerated through code-level optimization implemented in the script `para_utils_optimized.py`. The primary computational cost arises from repeatedly evaluating the model and computing the associated error during the optimization process. To reduce interpreter overhead and improve execution efficiency, performance-critical components were implemented using just-in-time (JIT) compilation techniques, allowing computationally intensive loops to be executed as optimized native code. This substantially reduces per-iteration runtime and complements the gains achieved through parallelization.
+The scaling results demonstrate a performance improvement through parallelization. The serial execution on a single core required approximately 225 s, while using 32 cores reduced the wall time to about 10 s, corresponding to a speedup of more than one order of magnitude. The measured scaling closely follows the ideal 1/N trend up to 16 cores. Beyond this point, additional cores yield only marginal reductions in execution time. 
 
 # Conclusion
-This project demonstrated that semi-empirical solar cycle models can be effectively calibrated using global optimization techniques, even in the presence of strong observational noise. Simulated Annealing proved well suited for navigating the non-convex error landscape, and careful hyperparameter tuning was essential for achieving stable and low-error solutions.
+This project demonstrated that semi-empirical solar cycle models can be effectively calibrated using global optimization techniques, even in the presence of strong observational noise. Simulated Annealing proved well suited for navigating the non-convex error landscape, and hyperparameter tuning was essential for achieving stable and low-error solutions.
 
-The optimized model successfully reproduces the overall morphology of ten solar cycles. The extracted rise- and decay-time parameters exhibit a strong linear relationship, with a fitted slope close to 0.02, in excellent agreement with established theoretical and observational results. This confirms that the optimization procedure preserves key physical characteristics of solar cycle dynamics.
+The optimized model successfully reproduces the overall morphology of ten solar cycles. The extracted rise- and decay-time parameters exhibit a linear relationship, with a fitted slope close to 0.02, in agreement with established theoretical and observational results. This confirms that the optimization procedure preserves key physical characteristics of solar cycle dynamics.
 
 From a computational perspective, parallelization was critical. Distributing independent optimization runs across multiple CPU cores reduced execution time by nearly an order of magnitude compared to the serial implementation. Additional performance gains were achieved by optimizing the parallel code path, further decreasing runtime relative to the baseline parallel version. These results highlight the importance of both algorithmic parallelism and efficient implementation when tackling computationally intensive optimization problems.
 
@@ -293,14 +291,16 @@ The slide text explicitly states s1​=0.02 but warns that the value is in "year
 Consequence: For us we ran into this exact issue and had to investigate for quite some time until we finally realized that we can simply divide by 365.25 to achieve a very similar result to the literature value.
 
 # Availability
-A extensive Read.me aswell as the scripts with all its dependencys are available on the public GitHub which can be accessed via the following link:
-**[github.zhaw.ch/schmiru3/Kombucha_Fermentation](https://github.zhaw.ch/schmiru3/Kombucha_Fermentation.git)**
+A README.md aswell as the scripts with all its dependencies are available on the public GitHub which can be accessed via the following link:
+**[github.zhaw.ch/vollmflo/OHPC-Project](https://github.zhaw.ch/vollmflo/OHPC-Project)**
 
 
 # Declaration on AI Assistance
-The authors declares that the empirical research, creation of cad designs, experimental design, and results presented in this thesis were generated independently and strictly remain the intellectual property of the author.  
+The authors declare that the empirical research, data analysis, experimental design, and quantitative results presented in this work were generated independently and strictly remain the intellectual property of the authors.  
 
 Artificial intelligence (AI) assistance was utilized solely for the purpose of language refinement, stylistic editing, and optimization of academic reading flow. Specifically, the AI model (Gemini 2.5 Pro) was employed to translate text, correct grammar, and restructure sentences into the required third-person past tense and formal academic style.  
+
+No core scientific content, model selection decisions, hyperparameter choices, or interpretation of results were delegated to or generated by the AI model.
 
 
 # List of Figures {.unnumbered}
