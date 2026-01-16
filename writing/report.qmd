@@ -195,8 +195,33 @@ This benchmark demonstrates that serial optimization alone was insufficient to r
 ## Parallelisation
 The optimization workflow offers *embarrassingly parallel* execution opportunities, particularly during the hyperparameter grid search. Because each \((T_{\text{init}}, \alpha)\) configuration is evaluated independently, we parallelized the process using Python’s `multiprocessing` module. Specifically, a `Pool` object was used to distribute the grid-search tasks across the available CPU cores. This approach enables multiple independent optimization chains to run concurrently, thereby reducing the overall wall time approximately in proportion to the number of allocated cores, up to the limits imposed by the *earth-3* partition.
 
+```
+==================================================================
+SOLAR MODEL OPTIMIZATION BENCHMARK
+Total Iterations: 1000000 (10 runs * 100000 iters)
+==================================================================
+
+1. Running Base Script (parameter_optimization.py)...
+   Done. Duration: 96.0363s
+
+2. Running Optimized Script (parameter_optimization_optimized.py)...
+   Done. Duration: 80.8899s
+
+==================================================================
+PERFORMANCE SUMMARY
+==================================================================
+METRIC               | BASE            | OPTIMIZED      
+--------------------------------------------------------
+Total Time (s)       | 96.0363         | 80.8899        
+Time/Iter (us)       | 96.0363         | 80.8899        
+--------------------------------------------------------
+SPEEDUP FACTOR: 1.19x
+==================================================================
+
+```
+
 ## Implementation Detail
-Within the serial portion of the code, namely the objective function, NumPy was used to perform vectorized array operations. This SIMD (Single Instruction, Multiple Data) approach enables efficient computation of the mean squared error over 38'476 data points while avoiding the overhead associated with explicit Python loops. For the parallel execution, the random number generators in each process were explicitly re-seeded to ensure statistical independence across parallel runs.
+Within the serial portion of the code, namely the objective function, NumPy was used to perform vectorized array operations. This SIMD (Single Instruction, Multiple Data) approach enables efficient computation of the mean squared error over 38'476 data points while avoiding the overhead associated with explicit Python loops.
 
 
 
