@@ -270,8 +270,9 @@ To quantify these gains, a strong-scaling analysis was conducted on the *earth-3
 
 ![Performance scaling plot](_extensions//figures/scaling_plot.png){#fig-performance}
 
-###EVTL. NOCH BESCHREIBEN WAS DIE GRAFIK AUSSAGT###
+The scaling results demonstrate a substantial performance improvement through parallelization. The serial execution on a single core required approximately 225 s, while using 32 cores reduced the wall time to about 10 s, corresponding to a speedup of more than one order of magnitude. The measured scaling closely follows the ideal 1/N trend up to 16 cores. Beyond this point, additional cores yield only marginal reductions in execution time. 
 
+In addition to parallel execution, the calibration pipeline was further accelerated through code-level optimization implemented in the script `para_utils_optimized.py`. The primary computational cost arises from repeatedly evaluating the model and computing the associated error during the optimization process. To reduce interpreter overhead and improve execution efficiency, performance-critical components were implemented using just-in-time (JIT) compilation techniques, allowing computationally intensive loops to be executed as optimized native code. This substantially reduces per-iteration runtime and complements the gains achieved through parallelization.
 
 # Conclusion
 This project demonstrated that semi-empirical solar cycle models can be effectively calibrated using global optimization techniques, even in the presence of strong observational noise. Simulated Annealing proved well suited for navigating the non-convex error landscape, and careful hyperparameter tuning was essential for achieving stable and low-error solutions.
