@@ -29,7 +29,7 @@ NUM_CYCLES = 10
 
 
 def calculate_max_amplitude(Ts, Td):
-    # Calculated only for reference in CSV, not used for regression
+    # Calculated for reference in CSV
     val_at_max = (Td / Ts)**2 * np.exp(-1)
     return val_at_max * 100 
 
@@ -42,7 +42,7 @@ def prepare_regression_data(params, num_cycles, start_cycle):
         Ts = params[idx+1]
         Td = params[idx+2]
         
-        # We store Amplitude just for the CSV file, but won't regress on it
+        # Amplitude just for the CSV file
         amp = calculate_max_amplitude(Ts, Td)
         
         data_list.append({
@@ -108,10 +108,10 @@ if __name__ == "__main__":
     print("\nData Table (First 5 rows):")
     print(df[['Cycle', 'Ts', 'Td']].head())
     
-    # Save CSV for the report (useful backup)
+    # Save CSV for report (backup)
     df.to_csv("final_cycle_parameters.csv", index=False)
     
-    # 3. RUN REGRESSION: Td vs Ts
+    # RUN REGRESSION: Td vs Ts
     print("\n" + "="*50)
     print("SLIDE VALIDATION: Correlation between Ts and Td")
     print("="*50)
@@ -121,7 +121,7 @@ if __name__ == "__main__":
                                  filename_suffix="Ts_vs_Td")
     
     
-    # Step B: Convert Days/Day 
+    # Convert Days/Day 
     slope_yearly = slope_raw / 365.25
     
     print("-" * 50)
