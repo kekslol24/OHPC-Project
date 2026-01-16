@@ -240,7 +240,7 @@ The analysis indicates that the cooling rate $\alpha$ is the primary determinant
 The best performance was obtained using the configuration $T_{\text{init}} = 100$ and $\alpha = 0.99995$, which achieved a final mean squared error of 573.  
 (@fig-best-loss) illustrates the convergence behavior of this run demonstrating a balanced optimization process characterized by extensive exploration at high temperatures (high variance) followed by effective exploitation during the low-temperature phase.
 
-![Best loss](_extensions//figures/task2_final_fit.png){#fig-best-loss}
+![Best loss](_extensions//figures/best_loss.png){#fig-best-loss}
 
 ## Model Calibration and Fit Quality
 Using the optimal hyperparameters identified above, the final model calibration was performed.  
@@ -248,7 +248,7 @@ To ensure robustness against stochastic variability, ten independent parallel op
 
 The resulting global model is shown in Figure 5 and achieves a final mean squared error of 573.7.  
 The Volobuev model successfully reproduces the varying amplitudes and cycle lengths of the ten solar cycles considered (Cycles 15–24). In particular, the model accurately captures the overall activity envelope, effectively averaging over short-term fluctuations and the characteristic double-peaked Gnevyshev gaps present in the observed data.
-![Model fit to data](_extensions//figures/best_loss.png){#fig-all-loss}
+![Model fit to data](_extensions//figures/task2_final_fit.png){#fig-all-loss}
 
 ## Physical Validation (Waldmeier Effect)
 A key scientific objective of this study was to validate the Waldmeier effect by examining the relationship between the optimized rise-time ($T_s$) and decay-time ($T_d$) parameters.  
