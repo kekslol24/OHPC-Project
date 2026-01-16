@@ -1,15 +1,13 @@
+# import libraries
 import os
 import pandas as pd
 import matplotlib.pyplot as plt
 import numpy as np
 import multiprocessing as mp
 import time
-
-# Importiere deine Numba-Funktion
-# (Stelle sicher, dass para_utils_optimized.py im gleichen Ordner liegt)
 from para_utils_optimized import simulated_annealing_numba
 
-# --- KONSTANTEN & SETUP (Wie gehabt) ---
+# Same constants as in unoptimized
 HATHAWAY_MINIMA = {
     1: 1755.2, 2: 1766.5, 3: 1775.5, 4: 1784.7, 5: 1798.3,
     6: 1810.6, 7: 1823.3, 8: 1833.9, 9: 1843.5, 10: 1856.0,
@@ -26,10 +24,10 @@ def get_initial_params():
     for c in CYCLES_TO_FIT:
         t0 = HATHAWAY_MINIMA.get(c, 2008.9 + (c-24)*11) 
         params.extend([t0, 0.3, 5.0]) 
-    return np.array(params, dtype=np.float64) # <--- Direkt als NumPy Array für Numba
+    return np.array(params, dtype=np.float64) # <--- Directly as numpy array for numba
 
 # ------------------------------------------------------------------------------
-# WORKER FUNKTION (OPTIMIERT)
+# WORKER FUNCTION
 # ------------------------------------------------------------------------------
 
 def run_optimization_task(args):
@@ -37,21 +35,20 @@ def run_optimization_task(args):
     Runs one SA task
     """
     t_data_loc, y_data_loc, init_params, t0_val, alpha_val, max_iter, task_id = args
-    
-    # 1. SEEDING OPTIMIZATION
-    # Jeder Prozess braucht einen eigenen Seed, sonst machen alle das Gleiche!
-    process_seed = 1234 + task_id
-    np.random.seed(process_seed)
+
+    # process_seed = 1234 + task_id
+    # np.random.seed(process_seed)
     
     # 2. WARM-UP (JIT COMPILATION)
-    # Wir rufen die Funktion einmal kurz auf, damit Numba kompiliert.
-    # Das darf NICHT in die Zeitmessung eingehen.
+    # We call the function once so it gets complied.
+    # This shouldn't be tracked by the timer.
+
     _ = simulated_annealing_numba(
         NUM_CYCLES, t_data_loc, y_data_loc, init_params, 
         initial_temp=100.0, cooling_param=0.8, max_iter=2
     )
     
-    # Jetzt erst die echte Messung
+    # Start measurement
     start_ts = time.time()
     
     opt_params, final_loss, history = simulated_annealing_numba(
@@ -73,7 +70,7 @@ def run_optimization_task(args):
         'final_loss': final_loss,
         'duration': duration,
         'opt_params': opt_params,
-        'history': history # Achtung: Das ist ein numpy array
+        'history': history 
     }
 
 # ------------------------------------------------------------------------------
@@ -81,15 +78,14 @@ def run_optimization_task(args):
 # ------------------------------------------------------------------------------
 
 if __name__ == "__main__":
-    # Hinweis: Dieser Seed gilt nur für den Main-Process (Task-Erstellung)
+    # Same as in unoptimized
     np.random.seed(1234) 
 
     print(f"Reading in data...")
-    # Pfad ggf. anpassen
     df = pd.read_csv('../../data/data_Team1.csv') 
     df = df.sort_values('Time').dropna(subset=['Time', 'SN'])
     
-    # <--- Optimization: Contiguous Arrays erzwingen (mag Numba lieber)
+    # <--- Optimization: Contiguous Arrays froced for numba
     t_data = np.ascontiguousarray(df["Time"].values, dtype=np.float64)
     y_data = np.ascontiguousarray(df['SN'].values, dtype=np.float64)
     
@@ -110,8 +106,8 @@ if __name__ == "__main__":
     for t0_val in fine_tune_scenarios['T0_vals']:
         for alpha_val in fine_tune_scenarios['alphas']:
             task_counter += 1
-            # Wir übergeben die Daten. Da "fork" (unter Linux) Copy-on-Write nutzt, 
-            # ist das speicherschonend, solange wir die Daten im Worker nicht ändern.
+            # We pass the data. Since "fork" (on Linux) uses Copy-on-Write,
+            # this is memory-efficient as long as we do not modify the data within the worker.
             task_args = (t_data, y_data, init_params_setup, t0_val, alpha_val, ITERATIONS, task_counter)
             tasks.append(task_args)
             
@@ -130,7 +126,7 @@ if __name__ == "__main__":
     print(f"-" * 60)
     print(f"All tasks processed in {total_duration:.2f}s.")
     
-    # Analyse
+    # Analysis
     results_df = pd.DataFrame([{
         'T0': r['T0'],
         'alpha': r['alpha'],
@@ -155,9 +151,9 @@ if __name__ == "__main__":
         lbl = f"T0={res['T0']}, a={res['alpha']} (L={res['final_loss']:.0f})"
         
         # <--- OPTIMIZATION: Downsampling
-        # Wir plotten nur jeden 100. Wert. 
-        # Bei 100k Iterationen sind das immer noch 1000 Punkte pro Linie (genug fürs Auge).
-        # Spart Speicher und macht plt.savefig() viel schneller.
+        # We only plot every 100th point.
+        # At 100k iterations this are still 1000 points which can be visualized.
+        # saves memory and makes plt.savefig() way faster
         history_downsampled = res['history'][::100]
         x_axis = np.arange(0, len(res['history']), 100)
         
@@ -170,18 +166,18 @@ if __name__ == "__main__":
     plt.legend(bbox_to_anchor=(1.05, 1), loc='upper left', borderaxespad=0.)
     plt.tight_layout()
     plt.savefig('all_losses.png') 
-    print("Plot gespeichert: all_losses.png")
+    print("Plot saved: all_losses.png")
 
     # PLOT 2: Best Loss-curve
     plt.figure(figsize=(10, 4))
-    # Auch hier downsampling
+    # Again downsampled
     plt.plot(best_result['history'][::50], color='darkblue', linewidth=1.5)
-    plt.title(f"Konvergenz Bester Lauf (T0={best_result['T0']}, alpha={best_result['alpha']})")
+    plt.title(f"Convergence best run (T0={best_result['T0']}, alpha={best_result['alpha']})")
     plt.xlabel("Iteration (x50)")
     plt.ylabel("MSE Loss")
     plt.yscale('log')
     plt.savefig('best_loss.png')
-    print("Plot gespeichert: best_loss.png")
+    print("Plot saved: best_loss.png")
 
     # --------------------------------------------------------------------------
     # Output & Save

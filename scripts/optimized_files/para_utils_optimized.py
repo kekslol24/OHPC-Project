@@ -5,43 +5,40 @@ from numba import njit
 # ------------------------------------------------------------------------------
 # 1. SOLAR MODEL (JIT COMPITED)
 # ------------------------------------------------------------------------------
-# 'fastmath=True' erlaubt der CPU, gewisse Genauigkeits-Checks zu überspringen 
-# für extrem schnelle exp() Berechnungen.
+# njit = nopython jit and fastmath = true allow for the cpu to skip certain accuracy checks.
 @njit(fastmath=True)
 def solar_model_numba(NUM_CYCLES, t_array, params):
     """
-    High-Performance Implementierung des Modells.
+    high performance implementation of solar model.
     """
-    # Ergebnis-Array erstellen
+    # create result array
     x_model = np.zeros_like(t_array)
     
-    # Numba optimiert diese Schleife extrem gut
     for k in range(NUM_CYCLES):
         idx = k * 3
         T0 = params[idx]
         Ts = params[idx+1]
         Td = params[idx+2]
         
-        # Zeitfenster bestimmen
-        # Im letzten Zyklus (k == NUM_CYCLES - 1) geht es bis zum Ende
+        # define timeframe
+        # in last cycle (k == NUM_CYCLES - 1) goes till the end
         if k < NUM_CYCLES - 1:
             T0_next = params[idx + 3]
         else:
-            # Ein Wert, der garantiert grösser ist als jedes t im Array
+            # a value which is guaranteed higher than every value in the t array
             T0_next = 99999.0 
 
-        # Wir iterieren über das Zeit-Array.
-        # Das sieht in Python langsam aus, ist aber in Numba/C rasend schnell.
-        # Wir vermeiden so die Erstellung von booleschen Masken im Speicher.
+        # Iterate over time array.
+        # Slow in python but fast in numba/C.
+        # we avoid boolean masks in memory.
         for i in range(len(t_array)):
             t = t_array[i]
             
-            # Prüfen, ob t im aktuellen Zyklus liegt: T0 <= t < T0_next
+            # check if t is in cycle
             if t >= T0 and t < T0_next:
                 dt = t - T0
                 
-                # Division durch 0 Schutz
-                # In Numba ist max() sehr effizient
+                # division check
                 if Ts < 1e-5: Ts = 1e-5
                 if Td < 1e-5: Td = 1e-5
                 
@@ -57,7 +54,6 @@ def solar_model_numba(NUM_CYCLES, t_array, params):
 # ------------------------------------------------------------------------------
 @njit(fastmath=True)
 def mse_loss_numba(y_true, y_pred):
-    # Numba inlined diese Operation effizient
     n = len(y_true)
     sum_sq_diff = 0.0
     for i in range(n):
@@ -72,11 +68,11 @@ def mse_loss_numba(y_true, y_pred):
 def simulated_annealing_numba(NUM_CYCLES, t_data, y_data, initial_params, 
                               initial_temp, cooling_param, max_iter=2000):
     
-    # Typisierung sicherstellen
+    # check type
     T0 = float(initial_temp)
     alpha = float(cooling_param)
     
-    # Parameter kopieren
+    # copy parameters
     current_params = initial_params.copy()
     
     # Initial Calculation
@@ -86,49 +82,46 @@ def simulated_annealing_numba(NUM_CYCLES, t_data, y_data, initial_params,
     best_params = current_params.copy()
     best_loss = current_loss
     
-    # Pre-Allocation für Performance (statt list.append)
+    # Pre-Allocation for performance (instead of list.append)
     loss_history = np.zeros(max_iter)
     
-    # Hauptschleife - komplett kompiliert!
+
     for i in range(max_iter):
         
-        # 1. Temperatur
+        # 1. Temperature
         T = T0 * (alpha ** i)
         
-        # Abbruchbedingung
+        # Stopping criterion
         if T <= 1e-8:
-            # Den Rest des History Arrays mit dem letzten Wert füllen (für Plotting)
+            # Add last value till the end for plotting
             loss_history[i:] = current_loss
             break
             
         # 2. Perturbation
         new_params = current_params.copy()
-        
-        # np.random.randint ist Numba-kompatibel
+
         n_params = len(new_params)
         idx_to_change = np.random.randint(0, n_params)
         
         # Gaussian Noise
-        # Numba nutzt hier effiziente Zufallsgeneratoren
         if idx_to_change % 3 == 0: # T0
             noise = np.random.normal(0.0, 0.5)
-        else: # Ts oder Td
+        else: # Ts or Td
             noise = np.random.normal(0.0, 0.05)
             
         new_params[idx_to_change] += noise
         
-        # 3. Loss Berechnung
+        # 3. Loss Calc.
         y_new_pred = solar_model_numba(NUM_CYCLES, t_data, new_params)
         new_loss = mse_loss_numba(y_data, y_new_pred)
         
-        # 4. Metropolis Kriterium
+        # 4. Metropolis Criterion
         delta_E = new_loss - current_loss
         
         accept = False
         if delta_E < 0:
             accept = True
         else:
-            # Boltzmann Wahrscheinlichkeit
             prob = np.exp(-delta_E / T)
             if np.random.random() < prob:
                 accept = True
@@ -140,7 +133,7 @@ def simulated_annealing_numba(NUM_CYCLES, t_data, y_data, initial_params,
                 best_loss = new_loss
                 best_params = new_params.copy()
         
-        # History speichern
+        # save history
         loss_history[i] = current_loss
         
     return best_params, best_loss, loss_history

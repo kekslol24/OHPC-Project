@@ -90,8 +90,8 @@ def simulated_annealing(NUM_CYCLES, t_data, y_data, initial_params,
         new_params = np.copy(current_params)
         idx_to_change = random.randint(0, len(new_params)-1)
         
-        # Unterscheidung: T0 (Jahre) vs Ts/Td (Parameter)
-        if idx_to_change % 3 == 0: # Es ist ein T0
+        # Differentiate between T0 and others
+        if idx_to_change % 3 == 0: # Here is T0
              new_params[idx_to_change] += np.random.normal(0, 0.5) 
         else:
              new_params[idx_to_change] += np.random.normal(0, 0.05) 

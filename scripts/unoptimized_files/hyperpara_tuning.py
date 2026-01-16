@@ -159,13 +159,13 @@ if __name__ == "__main__":
     # PLOT 2: Best Loss-curve
     plt.figure(figsize=(10, 4))
     plt.plot(best_result['history'], color='darkblue', linewidth=1.5)
-    plt.title(f"Konvergenz Bester Lauf (T0={best_result['T0']}, alpha={best_result['alpha']})")
+    plt.title(f"Convergence best run (T0={best_result['T0']}, alpha={best_result['alpha']})")
     plt.xlabel("Iteration")
     plt.ylabel("MSE Loss")
     plt.yscale('log')
     # plt.grid(True, which="both", alpha=0.3)
     plt.savefig('best_loss.png')
-    print("Plot gespeichert: best_loss.png")
+    print("Plot saved: best_loss.png")
 
     # --------------------------------------------------------------------------
     # Print PARAMS

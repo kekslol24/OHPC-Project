@@ -13,6 +13,7 @@ from para_utils_optimized import simulated_annealing_numba, solar_model_numba, m
 
 # Load best parameters from Task 1
 data = np.load('best_hyperpara.npy', allow_pickle=True).item()
+
 BEST_HYPER_TEMP = data['T0']
 BEST_HYPER_ALPHA = data['alpha']
 BEST_PARAMS_TASK1 = data['opt_params']
@@ -55,18 +56,16 @@ def run_calibration_run(args):
     t_data_loc, y_data_loc, init_p, run_id = args
     
     # <--- OPTIMIZATION 2: Unique Seeding
-    # WICHTIG: Damit die Runs wirklich unabhängig "würfeln" (Metropolis Kriterium),
-    # braucht jeder Prozess einen eigenen Seed.
-    np.random.seed(1234 + run_id * 7) 
+    # np.random.seed(1234 + run_id * 7) 
     
     # <--- OPTIMIZATION 3: Numba Warm-up
-    # Ein kurzer Leerlauf, damit der Kompilierungs-Overhead nicht die Zeitmessung stört
+    # Again calling the funciton to compile it
     _ = simulated_annealing_numba(
         NUM_CYCLES, t_data_loc, y_data_loc, init_p, 
         initial_temp=100.0, cooling_param=0.8, max_iter=2
     )
     
-    # Echte Berechnung
+    # Calculation
     opt_params, final_loss, _ = simulated_annealing_numba(
         NUM_CYCLES,
         t_data_loc, 
@@ -88,7 +87,6 @@ def run_calibration_run(args):
 # ------------------------------------------------------------------------------
 
 if __name__ == "__main__":
-    # Seed für die Noise-Erzeugung im Main-Prozess
     np.random.seed(1234) 
     
     print(f"Reading data...")
@@ -146,7 +144,6 @@ if __name__ == "__main__":
 
     # 6. Plotting
     plt.figure(figsize=(14, 6))
-    # s=3 ist gut, alpha=0.5 macht dichte Wolken lesbarer
     plt.scatter(t_data, y_data, s=3, color='orange', alpha=0.5, label='Sunspot Data')
     plt.plot(t_data, y_fit, color='blue', linewidth=2, label=f'Final Model (CoM) - MSE: {final_mse:.1f}')
     
@@ -160,7 +157,6 @@ if __name__ == "__main__":
     print("Plot saved as: task2_final_fit.png")
     
     # 7. Save for Task 3
-    # Speichere nur die reinen Parameterwerte (numpy array), das reicht für Task 3
     np.save('final_params.npy', center_of_mass_params) 
     print("Parameters saved as 'final_params.npy'.")
     

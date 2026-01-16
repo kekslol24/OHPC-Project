@@ -1,0 +1,15 @@
+Loaded Hyperparams: T0=80, Alpha=0.99995
+============================================================
+STARTING SCALING ANALYSIS (Task 2 Logic)
+Total Calibration Runs per Test: 32
+Iterations per Run: 10000
+============================================================
+Running on 1 cores... Done. Wall Time: 227.11s
+Running on 2 cores... Done. Wall Time: 112.88s
+Running on 4 cores... Done. Wall Time: 59.73s
+Running on 8 cores... Done. Wall Time: 31.64s
+Running on 16 cores... Done. Wall Time: 17.16s
+Running on 32 cores... Done. Wall Time: 10.65s
+------------------------------------------------------------
+Generating Plot...
+Saved 'scaling_plot.png'

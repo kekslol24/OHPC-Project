@@ -1,0 +1,29 @@
+--- Starting Regression Analysis (Ts vs Td) ---
+SUCCESS: Found 'final_params.npy'. Loading optimized parameters...
+
+Data Table (First 5 rows):
+   Cycle        Ts        Td
+0     15  0.205676  4.128506
+1     16  0.239268  4.478805
+2     17  0.198467  4.444457
+3     18  0.174370  4.259112
+4     19  0.139852  3.872457
+
+==================================================
+SLIDE VALIDATION: Correlation between Ts and Td
+==================================================
+
+--- Analysis: Td vs Ts ---
+Equation:  y = 7.9510x + 2.7778
+R-squared: 0.6027
+Correlation: 0.7763
+Plot saved to regression_Ts_vs_Td.png
+--------------------------------------------------
+CONVERSION & VERIFICATION FOR REPORT:
+1. Raw Slope (Days/Day):      7.9510
+2. Yearly Slope (/365 Conversion): 0.02177
+   (Matches the text value 's1=0.02' on the slide)
+--------------------------------------------------
+RESULT: SUCCESS! Matches Slide Text (0.02).
+
+Done.
