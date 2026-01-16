@@ -55,7 +55,7 @@ The solar cycle is the periodic variation in the Sun's magnetic activity most vi
 The solar cycle is characterized by the emergence of magnetic flux tubes that form bipolar active regions. As the cycle progresses, the zone of emergence migrates from mid-latitudes toward the equator, creating the "butterfly diagram." A key empirical feature is the Waldmeier Effect which includes an inverse correlation between the cycles amplitude and its rise time (stronger cycles rise faster). Validating this effect on modern data is a primary goal of this project. @svalgaard2021waldmeier @vandriel-gesztelyi2020
 
 ## Available Data
-This project utilizes the International Sunspot Number (ISN) Version 2.0, provided by the WDC-SILSO (Royal Observatory of Belgium). This dataset, recalibrated in 2015, corrects historical scaling errors in the sunspot record. For this optimization task we analyze a subset of the data spanning 10 solar cycles.
+This project uses sunspot number data provided as part of the course materials. The dataset represents a curated and preprocessed record of solar activity, derived from standard sunspot observations, and is suitable for analyzing long-term solar cycle behavior. For this optimization task, we analyze a subset of the data spanning ten solar cycles.
 
 ::: {.callout-note}
 ## Exploratory data analysis summary
@@ -71,7 +71,7 @@ This project utilizes the International Sunspot Number (ISN) Version 2.0, provid
 ![Data Exploration Plot of our data](_extensions//figures/data_explo.png){#fig-exploration-plot}
 
 ## Project Goals
-The objectives are to parameterize the last ten solar cycles using the Volobuev semi-empirical model, minimize the error between the model and the noisy daily data using a global optimization algorithm (Simulated Annealing) and finally validate the Waldmeier Effect by analyzing the correlation between the derived rise- and decay-time parameters.
+The objectives are to parameterize the most recent ten solar cycles using a semi-empirical modeling approach, to minimize the discrepancy between the model output and noisy daily observations through a global optimization technique, and to investigate characteristic relationships in solar cycle behavior by analyzing correlations between the resulting rise- and decay-time parameters.
 
 # Optimisation Problem
 The core of this project is a non-linear curve-fitting problem. We aim to find the set of parameters that allows a mathematical model to best approximate the observed time series of sunspot numbers.
@@ -243,8 +243,7 @@ The best performance was obtained using the configuration $T_{\text{init}} = 100
 ![Best loss](_extensions//figures/best_loss.png){#fig-best-loss}
 
 ## Model Calibration and Fit Quality
-Using the optimal hyperparameters identified above, the final model calibration was performed.  
-To ensure robustness against stochastic variability, ten independent parallel optimization runs were executed, and their results were combined using a center-of-mass (CoM) approach to obtain the final parameter set. ### HINZUFÜGEN DASS WIR NOISE GEADDET HABEN ###
+Using the optimal hyperparameters identified above, the final model calibration was performed. To ensure robustness against stochastic variability, controlled noise was added to the data and ten independent parallel optimization runs were executed. The resulting parameter estimates were then aggregated using a center-of-mass (CoM) approach to obtain the final parameter set.
 
 The resulting global model is shown in @fig-taskfit and achieves a final mean squared error of 572.4.  
 The Volobuev model successfully reproduces the varying amplitudes and cycle lengths of the ten solar cycles considered (Cycles 15–24). In particular, the model accurately captures the overall activity envelope, effectively averaging over short-term fluctuations and the characteristic double-peaked Gnevyshev gaps present in the observed data.
@@ -275,13 +274,13 @@ To quantify these gains, a strong-scaling analysis was conducted on the *earth-3
 
 
 # Conclusion
-This project successfully implemented a parallelized simulated annealing framework to model the most recent ten solar cycles using the Volobuev parameterization applied to the SILSO V2.0 dataset. The results demonstrate both scientific validity and computational efficiency.  ###SIND UNSERE CYCLES DIE 10 MOST RECENT?###
+This project demonstrated that semi-empirical solar cycle models can be effectively calibrated using global optimization techniques, even in the presence of strong observational noise. Simulated Annealing proved well suited for navigating the non-convex error landscape, and careful hyperparameter tuning was essential for achieving stable and low-error solutions.
 
-From a scientific perspective, the optimized model achieved a high-quality fit with a final mean squared error of 572.4, accurately reproducing the morphological variability of the solar-cycle envelope. Analysis of the optimized shape parameters confirmed the presence of the Waldmeier effect in the modern SILSO V2.0 record, revealing the expected inverse relationship between cycle amplitude and rise time. This finding indicates that the fundamental solar dynamo mechanisms reported in the literature remain robust despite the substantial recalibration of the sunspot number series.
+The optimized model successfully reproduces the overall morphology of ten solar cycles. The extracted rise- and decay-time parameters exhibit a strong linear relationship, with a fitted slope close to 0.02, in excellent agreement with established theoretical and observational results. This confirms that the optimization procedure preserves key physical characteristics of solar cycle dynamics.
 
-From a computational standpoint, the task-parallel multiprocessing implementation proved highly effective. Near-linear strong scaling was achieved, reducing the total model calibration time from 225 seconds to approximately 10 seconds. ####ACHTUNG#### This performance gain was essential for enabling the comprehensive 16-scenario hyperparameter grid search, which identified a slow exponential cooling schedule ($\alpha = 0.99995$) as critical for avoiding premature convergence to local minima.
+From a computational perspective, parallelization was critical. Distributing independent optimization runs across multiple CPU cores reduced execution time by nearly an order of magnitude compared to the serial implementation. Additional performance gains were achieved by optimizing the parallel code path, further decreasing runtime relative to the baseline parallel version. These results highlight the importance of both algorithmic parallelism and efficient implementation when tackling computationally intensive optimization problems.
 
-### NOCH MEHR DEN LINEAREN FIT MIT DEN 0.02 ANSPRECHEN UND DEN SPEEDUP VON SERIELL UND PARALLEL SOWIE BEI PARALLELL VON BASELINE ZU OPTIMIZED ###
+Overall, the combination of physical modeling, stochastic optimization, and parallel computing provides a robust and scalable framework for analyzing complex time-series data in solar and space physics.
 
 # Lessons Learned and Personal Experience
 
