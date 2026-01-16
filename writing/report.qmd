@@ -55,7 +55,16 @@ The solar cycle is the periodic variation in the Sun's magnetic activity most vi
 The solar cycle is characterized by the emergence of magnetic flux tubes that form bipolar active regions. As the cycle progresses, the zone of emergence migrates from mid-latitudes toward the equator, creating the "butterfly diagram." A key empirical feature is the Waldmeier Effect which includes an inverse correlation between the cycles amplitude and its rise time (stronger cycles rise faster). Validating this effect on modern data is a primary goal of this project. @svalgaard2021waldmeier @vandriel-gesztelyi2020
 
 ## Available Data
-The solar cycle is characterized by the emergence of magnetic flux tubes that form bipolar active regions. As the cycle progresses, the zone of emergence migrates from mid-latitudes toward the equator, creating the "butterfly diagram." A key empirical feature is the Waldmeier Effect which includes an inverse correlation between the cycles amplitude and its rise time (stronger cycles rise faster). Validating this effect on modern data is a primary goal of this project. @leamon2021
+This project utilizes the International Sunspot Number (ISN) Version 2.0, provided by the WDC-SILSO (Royal Observatory of Belgium). This dataset, recalibrated in 2015, corrects historical scaling errors in the sunspot record. For this optimization task we analyze a subset of the data spanning 10 solar cycles.
+
+::: {.callout-note}
+## Exploratory data analysis summary
+
+- **Temporal Range:** ~1913 (1912.99) to ~2020 (2019.87).
+- **Data Volume:** 38’476 daily observations.
+- **Statistic:** Mean ≈ 90.5; max daily value = 377.1.
+- **Variability:** Standard deviation ≈ 72.3 (strong fluctuations).
+:::
 
 ![Data Exploration Plot of our data](_extensions//figures/data_explo.png){#fig-exploration-plot}
 
