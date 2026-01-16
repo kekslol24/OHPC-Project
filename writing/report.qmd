@@ -1,0 +1,310 @@
+---
+title: |
+  Optimization of Solar Cycle Models using Parallel Simulated Annealing
+institute: "Institute of Computational Life Science"
+lang: en
+confidential: false
+cover-image: false
+thesis-type: "Team 1"
+study-year: "2023"
+submission-date: "2026-01-16"
+study-direction: "Applied Digital Life Science"
+supervisors:
+  - title: PhD
+    name: Simone Ulzega
+  - title: Dr
+    name: Pascal Häussler
+  - title: ""
+    name: Stefan Weber
+bibliography: references.bib
+link-citations: true
+csl: ieee.csl
+author: 
+  - Florian V.
+  - Mike R.
+  - Ruben S.
+format: 
+  zhaw-lsfm-typst:
+    toc: false            
+    toc-depth: 3         # include up to ### headings
+    toc-indent: 1.5em 
+    
+    number-sections: true      # turn on section numbering / labels
+    section-numbering: "1.1"   # valid pattern for heading numbers
+    number-depth: 4
+execute:
+  echo: False
+---
+
+
+# Table of Contents {.unnumbered .unlisted}
+
+```{=typst}
+#outline(
+  title: auto,
+  depth: 3,
+  indent: 1.5em,
+)
+```
+
+# Introduction
+The solar cycle is the periodic variation in the Sun's magnetic activity most visibly in the number and distribution of sunspots on the solar photosphere. Driven by a magnetohydrodynamic (MHD) dynamo operating within the solar zone this cycle has a periodicity of approximately 11 years also called the Schwabe cycle. During this cycle the Sun goes from being relatively quiet (Solar Minimum) to very active (Solar Maximum) and back again. Understanding the morphology of these cycles is very critical for space weather forecasting. Those high solar activity correlate with geomagnetic storms that can impact and disrupt satellite communications, navigation systems, and power grids back on earth. @leamon2021 @nasaSunspotCycle
+
+
+## Scientific Background
+The solar cycle is characterized by the emergence of magnetic flux tubes that form bipolar active regions. As the cycle progresses, the zone of emergence migrates from mid-latitudes toward the equator, creating the "butterfly diagram." A key empirical feature is the Waldmeier Effect which includes an inverse correlation between the cycles amplitude and its rise time (stronger cycles rise faster). Validating this effect on modern data is a primary goal of this project. @svalgaard2021waldmeier @vandriel-gesztelyi2020
+
+## Available Data
+This project uses sunspot number data provided as part of the course materials. The dataset represents a curated and preprocessed record of solar activity, derived from standard sunspot observations, and is suitable for analyzing long-term solar cycle behavior. For this optimization task, we analyze a subset of the data spanning ten solar cycles.
+
+::: {.callout-note}
+## Exploratory data analysis summary
+
+- **Temporal Range:** ~1913 (1912.99) to ~2020 (2019.87)
+- **Cycles range:** Team 1 (15 - 24)
+- **Data Volume:** 38’476 daily observations
+- **Statistic:** Mean ≈ 90.5; max daily value = 377.1
+- **Variability:** Standard deviation ≈ 72.3 (strong fluctuations)
+
+:::
+
+![Data Exploration Plot of our data](_extensions//figures/data_explo.png){#fig-exploration-plot}
+
+## Project Goals
+The objectives are to parameterize ten solar cycles using a semi-empirical modeling approach, to minimize the discrepancy between the model output and noisy daily observations through a global optimization technique, and to investigate characteristic relationships in solar cycle behavior by analyzing correlations between the resulting rise- and decay-time parameters.
+
+# Optimisation Problem
+The core of this project is a non-linear curve-fitting problem. We aim to find the set of parameters that allows a mathematical model to best approximate the observed time series of sunspot numbers.
+
+$$
+x_k(t) = \left(\frac{t - T_{0k}}{T_{sk}}\right)^2 e^{-\left(\frac{t - T_{0k}}{T_{dk}}\right)^2}
+$$
+
+The optimization problem involves fitting a sequence of M=10 overlapping cycles. The total model prediction ŷ(t) at any time t is the sum of the contributions from all individual cycles:
+$$
+\hat{y}(t) = \sum_{k=1}^{10} x_k(t)
+$$
+
+The state space for the optimization is defined by the parameter vector $\mathbf{p}$.  
+For each cycle $k$, three variables are optimized:
+
+- $T_{0k}$: the starting epoch of the cycle  
+- $T_{sk}$: the rise-time parameter   
+- $T_{dk}$: the decay-time parameter
+
+For $10$ cycles, the total number of optimization variables is
+$$
+10 \times 3 = 30.
+$$
+
+## Objective Function
+To quantify the "goodness of fit," we use the Mean Squared Error (MSE) as the objective function to be minimized. It is calculated as the average of the squared differences between the observed data and the model prediction:
+$$
+E(\mathbf{p}) = \frac{1}{N} \sum_{i=1}^{N} \left( y_i - \hat{y}_i \right)^2
+$$
+
+where:
+
+- $N = 38\,476$ is the total number of data points
+- $y_i$ is the observed daily sunspot number
+- $\hat{y}_i$ is the model prediction at the corresponding time step
+
+# Optimisation Algorithm
+The error landscape of this problem is non-convex and "rugged." The daily sunspot data contains significant high-frequency noise (due to solar rotation and short-lived active regions) and structural features like the "Gnevyshev Gap" (double peaks) that create numerous local minima. A standard gradient descent algorithm would likely get trapped in these local valleys. @hathaway2015 @carlowicz2002storms
+
+Therefore we employ Simulated Annealing (SA), a  probability-based optimization method. SA mimics the thermodynamic process of cooling a material. Through our previous data exploration, we determined that an Exponential Cooling Schedule yields the most robust convergence for this specific dataset. The temperature T at iteration I is updated according to the law:
+$$
+T_i = T_{\text{init}} \cdot \alpha^{i}
+\tag{3}
+$$
+
+where $T_{\text{init}}$ denotes the initial temperature and $\alpha$ the cooling rate.  
+This schedule enables a balance between global exploration at high temperatures and local exploitation as $T \to 0$.
+
+## Hyperparameters
+The simulated annealing algorithm relies on several hyperparameters that must be carefully tuned:
+
+- **Initial temperature**: Determines the initial probability of accepting worse solutions.  
+  If set too high, the search becomes nearly random; if set too low, the algorithm behaves like a greedy hill-climber.
+
+- **Cooling rate**: Controls how quickly the temperature is reduced over time.
+
+- **Perturbation size**: Defines the magnitude of the random noise added to the parameters at each iteration.  
+  A standard deviation is used to generate neighboring states in the parameter space.
+
+
+## Constraints and Limitations
+The optimization is subject to several physical and mathematical constraints.  
+First, a positivity constraint is imposed such that the shape parameters $T_{sk}$ and $T_{dk}$ must be strictly positive in order to avoid mathematical singularities.  
+
+Second, a sequential ordering constraint requires that the start time of a given cycle ($T_{0k}$) precedes the start time of the subsequent cycle ($T_{0(k+1)}$). While this ordering is enforced, the model itself naturally allows temporal overlap between cycles.  
+
+Finally, the presence of data noise (daily variance $\approx 72$) introduces a *noise floor* on the mean squared error. As a result, the loss function cannot converge to zero but instead approaches a statistical lower bound determined by the approximately Poisson-distributed nature of the observations.
+
+## Initial Solution Strategy
+We adopt a deterministic initialization strategy for the 30-parameter search space based on historical data.  
+Specifically, the starting epochs ($T_{0k}$) for Solar Cycles 15 through 24 are fixed using values reported by @hathaway2015:
+
+$$
+\mathbf{T}_{0,\text{init}} =
+[1913.6,\; 1923.6,\; 1933.8,\; 1944.2,\; 1954.3,\; 1964.9,\; 1976.5,\; 1986.8,\; 1996.4,\; 2008.9]
+$$
+
+Simultaneously, the rise and decay parameters are initialized to uniform values,
+$$
+T_{sk} = 0.3 \quad \text{and} \quad T_{dk} = 5.0
+$$
+
+providing a neutral cycle-shape configuration prior to optimization.
+The initial model guess is shown plotted against the observed data, illustrating the starting point of the optimization before parameter calibration in @fig-exploration-plot-guess.
+
+![Data Exploration Plot with initial guess](_extensions//figures/data_explo_guess.png){#fig-exploration-plot-guess}
+
+# Serial vs Parallel Programming
+The computational cost of the Simulated Annealing algorithm combined with the need for extensive hyperparameter tuning, necessitates the use of parallel programming. We implemented a strategy focused on **Task Parallelism** to exploit the multi-core architecture of the computing cluster.
+
+## Implementation Detail
+Within the serial portion of the code, namely the objective function, NumPy was used to perform vectorized array operations. This SIMD (Single Instruction, Multiple Data) approach enables efficient computation of the mean squared error over 38'476 data points while avoiding the overhead associated with explicit Python loops.
+
+## Serial Execution
+Before deploying the application to the cluster, we evaluated whether code-level optimizations alone could improve the performance of the initial serial implementation. The baseline script was benchmarked against an optimized version. There the calibration pipeline was accelerated through code-level optimization implemented in the script `para_utils_optimized.py`. The primary computational cost arises from repeatedly evaluating the model and computing the associated error during the optimization process. To reduce interpreter overhead and improve execution efficiency, performance-critical components were implemented using just-in-time (JIT) compilation techniques, allowing computationally intensive loops to be executed as optimized native code.
+
+```text
+==================================================================
+SOLAR MODEL OPTIMIZATION BENCHMARK
+Total Iterations: 1000000 (10 runs * 100000 iters)
+==================================================================
+
+1. Running Base Script (parameter_optimization.py)...
+   Done. Duration: 695.7347s
+
+2. Running Optimized Script (parameter_optimization_optimized.py)...
+   Done. Duration: 709.6343s
+
+==================================================================
+PERFORMANCE SUMMARY
+==================================================================
+METRIC               | BASE            | OPTIMIZED      
+--------------------------------------------------------
+Total Time (s)       | 695.7347        | 709.6343       
+Time/Iter (us)       | 695.7347        | 709.6343       
+--------------------------------------------------------
+SPEEDUP FACTOR: 0.98x
+==================================================================
+```
+
+This benchmark demonstrates that serial optimization alone was insufficient to resolve the computational bottleneck. Meaningful performance improvements could only be achieved by exploiting parallel execution on the cluster, distributing the workload across multiple CPU cores to amortize the associated overhead.
+
+## Parallelisation
+The optimization workflow offers *embarrassingly parallel* execution opportunities, particularly during the hyperparameter grid search. Because each \((T_{\text{init}}, \alpha)\) configuration is evaluated independently, we parallelized the process using Python’s **multiprocessing** module. Specifically, a **Pool** object was used to distribute the grid-search tasks across the available CPU cores. This approach enables multiple independent optimization chains to run concurrently, thereby reducing the overall wall time approximately in proportion to the number of allocated cores, up to the limits imposed by the *earth-3* partition.
+
+```
+==================================================================
+SOLAR MODEL OPTIMIZATION BENCHMARK
+Total Iterations: 1000000 (10 runs * 100000 iters)
+==================================================================
+
+1. Running Base Script (parameter_optimization.py)...
+   Done. Duration: 96.0363s
+
+2. Running Optimized Script (parameter_optimization_optimized.py)...
+   Done. Duration: 80.8899s
+
+==================================================================
+PERFORMANCE SUMMARY
+==================================================================
+METRIC               | BASE            | OPTIMIZED      
+--------------------------------------------------------
+Total Time (s)       | 96.0363         | 80.8899        
+Time/Iter (us)       | 96.0363         | 80.8899        
+--------------------------------------------------------
+SPEEDUP FACTOR: 1.19x
+==================================================================
+
+```
+
+The benchmarks conducted on the HPC cluster revealed a significant speed up between the serial and parallelized execution aswell as in the baseline and optimized code variants. While the serial implementation required 709 seconds to complete with no improvement utilizing the more efficient code, the parallelized version finished in 80 seconds—an 8.9x speedup across multiple cores and an increase of 1.19x on purely parallel but unoptimized vs optimized code.
+
+# Results and Performance Metrics
+This section details the results of the hyperparameter optimization, the final model calibration, and the computational performance of the parallel implementation.
+
+## Hyperparameter Tuning results
+
+![Loss curves](_extensions//figures/all_losses.png){#fig-all-loss}
+
+The analysis indicates that the cooling rate $\alpha$ is the primary determinant of convergence quality.  
+
+- **Fast cooling** ($\alpha \leq 0.995$) converge rapidly but tend to freeze prematurely in local minima, resulting in relatively high error values ($\mathrm{MSE} > 650$). In these cases, the acceptance probability decays too quickly preventing adequate exploration of the parameter space.  
+
+- **Slow cooling** ($\alpha = 0.99995$) produces a more gradual and sustained reduction in the loss function. These runs are able to escape local minima and consistently converge to substantially lower error values ($\mathrm{MSE} < 600$).
+
+The best performance was obtained using the configuration $T_{\text{init}} = 100$ and $\alpha = 0.99995$, which achieved a final mean squared error of 573.  
+@fig-best-loss illustrates the convergence behavior of this run demonstrating a balanced optimization process characterized by extensive exploration at high temperatures (high variance) followed by effective exploitation during the low-temperature phase.
+
+![Best loss](_extensions//figures/best_loss.png){#fig-best-loss}
+
+## Model Calibration and Fit Quality
+Using the optimal hyperparameters identified above, the final model calibration was performed. To ensure robustness against stochastic variability, controlled noise was added to the data to create slightly different conditions for each run, and ten independent parallel optimization runs were executed. The resulting parameter estimates were then aggregated using a center-of-mass (CoM) approach to obtain the final parameter set.
+
+The resulting global model is shown in @fig-taskfit and achieves a final mean squared error of 572.4. The Volobuev model successfully reproduces the varying amplitudes and cycle lengths of the ten solar cycles considered (Cycles 15–24). In particular, the model accurately captures the overall activity envelope, effectively averaging over short-term fluctuations and the characteristic double-peaked Gnevyshev gaps present in the observed data.
+
+![Model fit to data](_extensions//figures/task2_final_fit.png){#fig-taskfit}
+
+## Physical Validation (Waldmeier Effect)
+An additional objective of this study was to validate the Waldmeier effect by examining the relationship between the optimized rise-time ($T_s$) and decay-time ($T_d$) parameters.  
+To this end, a linear regression was performed across the ten analyzed solar cycles, as shown in @fig-reggression. @svalgaard2021waldmeier
+
+![Regression plot](_extensions//figures/regression_Ts_vs_Td.png){#fig-reggression}
+
+The regression reveals a strong positive correlation between $T_s$ and $T_d$, with a correlation coefficient of $R = 0.78$. The fitted relationship is given by
+$$
+T_d = s_1 \cdot T_s + s_2
+$$
+where the slope is estimated as $s_1 = 0.02177\ \text{yr}^{-1}$.
+
+This value is in agreement with the theoretical expectation of $s_1 \approx 0.02$ reported in the literature @asikainen2023prediction, providing evidence that the optimization procedure successfully recovers the physical asymmetry between the rise and decay phases characteristic of the solar dynamo.
+
+## Computational Performance
+Parallelization of the workflow using multiprocessing resulted in substantial performance improvements.  
+To quantify these gains, a scaling analysis was conducted on the *earth-3* partition, with the number of CPU cores varied from 1 to 32.
+
+![Performance scaling plot](_extensions//figures/scaling_plot.png){#fig-performance}
+
+The scaling results demonstrate a performance improvement through parallelization. The serial execution on a single core required approximately 225 s, while using 32 cores reduced the wall time to about 10 s, corresponding to a speedup of more than one order of magnitude. The measured scaling closely follows the ideal 1/N trend up to 16 cores. Beyond this point, additional cores yield only marginal reductions in execution time. 
+
+# Conclusion
+This project demonstrated that semi-empirical solar cycle models can be effectively calibrated using global optimization techniques, even in the presence of strong observational noise. Simulated Annealing proved well suited for navigating the non-convex error landscape, and hyperparameter tuning was essential for achieving stable and low-error solutions.
+
+The optimized model successfully reproduces the overall morphology of ten solar cycles. The extracted rise- and decay-time parameters exhibit a linear relationship, with a fitted slope close to 0.02, in agreement with established theoretical and observational results. This confirms that the optimization procedure preserves key physical characteristics of solar cycle dynamics.
+
+From a computational perspective, parallelization was critical. Distributing independent optimization runs across multiple CPU cores reduced execution time by nearly an order of magnitude compared to the serial implementation. Additional performance gains were achieved by optimizing the parallel code path, further decreasing runtime relative to the baseline parallel version. These results highlight the importance of both algorithmic parallelism and efficient implementation when tackling computationally intensive optimization problems.
+
+Overall, the combination of physical modeling, stochastic optimization, and parallel computing provides a robust and scalable framework for analyzing complex time-series data in solar and space physics.
+
+# Lessons Learned and Personal Experience
+
+We initially faced difficulties with the MSE score, which stagnated at around 4000 and failed to decrease using a linear cooling schedule. Consequently, we decided to test various alternative schedules to find a more effective way to reduce the error. Our results showed that the exponential cooling schedule was the most effective, successfully leading to a lower MSE. After that we could proceed with the parameter optimisation.
+
+During the regression analysis of the Rise Time (Ts​) versus Decay Time (Td​) parameters, we encountered an initial discrepancy between our raw results and the literature value provided on the assignment slide (s1​=0.02). Our investigation led to an "Aha!" moment regarding the mathematical structure of our model and the units used in the literature.
+
+The slide text explicitly states s1​=0.02 but warns that the value is in "years" while data may be daily.
+Consequence: For us we ran into this exact issue and had to investigate for quite some time until we finally realized that we can simply divide by 365.25 to achieve a very similar result to the literature value.
+
+# Availability
+A README.md aswell as the scripts with all its dependencies are available on the public GitHub which can be accessed via the following link:
+**[github.zhaw.ch/vollmflo/OHPC-Project](https://github.zhaw.ch/vollmflo/OHPC-Project)**
+
+
+# Declaration on AI Assistance
+The authors declare that the empirical research, data analysis, experimental design, and quantitative results presented in this work were generated independently and strictly remain the intellectual property of the authors.  
+
+Artificial intelligence (AI) assistance was utilized solely for the purpose of language refinement, stylistic editing, and optimization of academic reading flow. Specifically, the AI model (Gemini 2.5 Pro) was employed to translate text, correct grammar, and restructure sentences into the required third-person past tense and formal academic style.  
+
+No core scientific content, model selection decisions, hyperparameter choices, or interpretation of results were delegated to or generated by the AI model.
+
+
+# List of Figures {.unnumbered}
+
+{{< list-of-figures >}}
+
+# Attachments
