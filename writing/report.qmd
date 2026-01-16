@@ -109,29 +109,40 @@ where:
 - $y_i$ is the observed daily sunspot number
 - $\hat{y}_i$ is the model prediction at the corresponding time step
 
-# Optimisation Algorithm
-The error landscape of this problem is non-convex and "rugged." The daily sunspot data contains significant high-frequency noise (due to solar rotation and short-lived active regions) and structural features like the "Gnevyshev Gap" (double peaks) that create numerous local minima. A standard gradient descent algorithm would likely get trapped in these local valleys. @hathaway2015 @carlowicz2002storms
+# Optimization Algorithm
 
-Therefore we employ Simulated Annealing (SA), a  probability-based optimization method. SA mimics the thermodynamic process of cooling a material. Through our previous data exploration, we determined that an Exponential Cooling Schedule yields the most robust convergence for this specific dataset. The temperature T at iteration I is updated according to the law:
+The error landscape of this non-linear curve-fitting problem is non-convex and "rugged." The daily sunspot data contains significant high-frequency noise (due to solar rotation and short-lived active regions) and structural features like the "Gnevyshev Gap" (double peaks), creating numerous local minima. A standard gradient descent algorithm would likely get trapped in these local valleys @hathaway2015 @carlowicz2002storms.
+
+Therefore, we employ Simulated Annealing (SA), a probabilistic optimization method that mimics the thermodynamic process of cooling a material to reach a crystalline state of minimum energy. Based on our data exploration (see data_exploration.ipynb), we determined that an Exponential Cooling Schedule yields the most robust convergence for this specific dataset. The temperature $T$ at iteration $i$ is updated according to the law:
+
 $$
-T_i = T_{\text{init}} \cdot \alpha^{i}
-\tag{3}
+T_i = T_0 \cdot \alpha^{i}
 $$
 
-where $T_{\text{init}}$ denotes the initial temperature and $\alpha$ the cooling rate.  
-This schedule enables a balance between global exploration at high temperatures and local exploitation as $T \to 0$.
+where $T_0$ denotes the initial temperature and $\alpha$ the cooling rate. This schedule balances global exploration at high temperatures (allowing the algorithm to escape local minima) and local exploitation as $T \to 0$.
 
-## Hyperparameters
-The simulated annealing algorithm relies on several hyperparameters that must be carefully tuned:
+## Hyperparameters and Implementation Details
 
-- **Initial temperature**: Determines the initial probability of accepting worse solutions.  
-  If set too high, the search becomes nearly random; if set too low, the algorithm behaves like a greedy hill-climber.
+The performance of the algorithm relies on three critical hyperparameters:
 
-- **Cooling rate**: Controls how quickly the temperature is reduced over time.
+* **Initial Temperature ($T_0$):** Controls the starting probability of accepting worse solutions. If set too high, the search becomes nearly random (random walk); if too low, the algorithm behaves like a greedy hill-climber and may freeze in a local minimum.
+* **Cooling Rate ($\alpha$):** Determines the decay speed of the temperature. A value close to 1 leads to a slow cooling process, allowing for thorough exploration but increasing computational cost.
+* **Perturbation Size:** Defines the magnitude of the random noise added to the parameters to generate neighboring states. In our implementation, we apply Gaussian noise with specific standard deviations depending on the parameter type.
 
-- **Perturbation size**: Defines the magnitude of the random noise added to the parameters at each iteration.  
-  A standard deviation is used to generate neighboring states in the parameter space.
+## Hyperparameter Tuning Strategy
 
+To identify the most effective control parameters ($T_0$ and $\alpha$), we conducted a systematic Grid Search. Preliminary experiments indicated that linear and logarithmic cooling schedules failed to escape local minima effectively, often stagnating at high error values ($\text{MSE} > 4000$). Consequently, we focused exclusively on optimizing the Exponential Cooling Schedule.
+
+We defined a discrete search space covering a range of "fast" to "slow" cooling profiles and various starting energies, resulting in 16 unique configurations (see @tbl-hyperparams):
+
+| Parameter | Symbol | Tested Values |
+| :--- | :---: | :--- |
+| **Initial Temperature** | $T_0$ | $80, 100, 150, 200$ |
+| **Cooling Rate** | $\alpha$ | $0.99, 0.995, 0.999, 0.99995$ |
+
+: Hyperparameter search space for the Simulated Annealing algorithm. {#tbl-hyperparams}
+
+The optimal configuration was selected based on the lowest final Mean Squared Error after 100'000 iterations.
 
 ## Constraints and Limitations
 The optimization is subject to several physical and mathematical constraints.  
@@ -160,16 +171,31 @@ The initial model guess is shown plotted against the observed data, illustrating
 
 ![Data Exploration Plot with initial guess](_extensions//figures/data_explo_guess.png){#fig-exploration-plot-guess}
 
-# Serial vs Parallel Programming
-The computational cost of the Simulated Annealing algorithm combined with the need for extensive hyperparameter tuning, necessitates the use of parallel programming. We implemented a strategy focused on **Task Parallelism** to exploit the multi-core architecture of the computing cluster.
+# Parallel Programming Technique
 
-## Implementation Detail
-Within the serial portion of the code, namely the objective function, NumPy was used to perform vectorized array operations. This SIMD (Single Instruction, Multiple Data) approach enables efficient computation of the mean squared error over 38'476 data points while avoiding the overhead associated with explicit Python loops.
+The computational cost of the Simulated Annealing algorithm, combined with the need for extensive hyperparameter tuning, necessitates the use of parallel programming. We implemented a hybrid acceleration strategy combining Task Parallelism at the process level with Just-In-Time (JIT) compilation at the instruction level.
 
-## Serial Execution
-Before deploying the application to the cluster, we evaluated whether code-level optimizations alone could improve the performance of the initial serial implementation. The baseline script was benchmarked against an optimized version. There the calibration pipeline was accelerated through code-level optimization implemented in the script `para_utils_optimized.py`. The primary computational cost arises from repeatedly evaluating the model and computing the associated error during the optimization process. To reduce interpreter overhead and improve execution efficiency, performance-critical components were implemented using just-in-time (JIT) compilation techniques, allowing computationally intensive loops to be executed as optimized native code.
+## Parallelisation Techniques Used
 
-```text
+### Task Parallelism via Multiprocessing
+The primary parallelisation technique employed was Task Parallelism using Python's `multiprocessing` module. The structure of our problem—running multiple independent grid-search configurations and model calibration runs—classifies it as an *embarrassingly parallel* workload. We utilized a `Pool` of worker processes to map distinct tasks (e.g., specific hyperparameter combinations) to the available CPU cores on the HPC node. This allows multiple optimization trajectories to be calculated simultaneously without interference.
+
+### JIT Compilation and SIMD via Numba
+While multiprocessing scales performance across cores, we used Numba to maximize the efficiency of each individual core. By decorating critical functions with `@njit(fastmath=True)`, we bypassed the Python interpreter entirely for the computationally expensive inner loops. This allowed the compiler to generate optimized machine code that exploits Instruction-Level Parallelism (ILP) and SIMD (Single Instruction, Multiple Data) vectorization, enabling the CPU to process mathematical operations on arrays significantly faster than standard Python loops or overhead-heavy NumPy calls.
+
+## Rationale for Approach
+We chose `multiprocessing` over distributed frameworks like MPI primarily due to the independence of the tasks. The individual optimization runs do not require communication or data exchange during execution. The overhead and implementation complexity of MPI were deemed unnecessary for this specific problem scope. Python's `multiprocessing` provided a lightweight and robust interface to fully saturate the cores needed.
+
+## Challenges Faced
+
+We haven't encoutered significant challenges in implementing the parallelization strategy. The embarrassingly parallel nature of the workload simplified the design, and Numba's ease of integration with existing Python code minimized refactoring efforts. However, careful consideration was given to ensure that data passed to worker processes was efficiently serialized to avoid bottlenecks.
+
+## Performance Benchmarks
+
+### Serial vs. Optimized Execution
+Before deploying the full parallel application, we evaluated the code-level optimizations. The baseline script (using standard Python/NumPy) was benchmarked against the Numba-optimized version in a serial context.
+
+```
 ==================================================================
 SOLAR MODEL OPTIMIZATION BENCHMARK
 Total Iterations: 1000000 (10 runs * 100000 iters)
@@ -187,16 +213,15 @@ PERFORMANCE SUMMARY
 METRIC               | BASE            | OPTIMIZED      
 --------------------------------------------------------
 Total Time (s)       | 695.7347        | 709.6343       
-Time/Iter (us)       | 695.7347        | 709.6343       
 --------------------------------------------------------
 SPEEDUP FACTOR: 0.98x
 ==================================================================
 ```
 
-This benchmark demonstrates that serial optimization alone was insufficient to resolve the computational bottleneck. Meaningful performance improvements could only be achieved by exploiting parallel execution on the cluster, distributing the workload across multiple CPU cores to amortize the associated overhead.
+Interestingly, the serial benchmark showed no significant gain (0.98x) from Numba alone compared to the vectorized NumPy baseline. This indicates that NumPy was already efficient for sequential array operations, and the overhead of JIT compilation (warm-up) might offset gains in a purely serial, single-process test environment.
 
 ## Parallelisation
-The optimization workflow offers *embarrassingly parallel* execution opportunities, particularly during the hyperparameter grid search. Because each \((T_{\text{init}}, \alpha)\) configuration is evaluated independently, we parallelized the process using Python’s **multiprocessing** module. Specifically, a **Pool** object was used to distribute the grid-search tasks across the available CPU cores. This approach enables multiple independent optimization chains to run concurrently, thereby reducing the overall wall time approximately in proportion to the number of allocated cores, up to the limits imposed by the *earth-3* partition.
+The true performance gain was realized when deploying the optimized code in parallel on the cluster.
 
 ```
 ==================================================================
@@ -223,7 +248,7 @@ SPEEDUP FACTOR: 1.19x
 
 ```
 
-The benchmarks conducted on the HPC cluster revealed a significant speed up between the serial and parallelized execution aswell as in the baseline and optimized code variants. While the serial implementation required 709 seconds to complete with no improvement utilizing the more efficient code, the parallelized version finished in 80 seconds—an 8.9x speedup across multiple cores and an increase of 1.19x on purely parallel but unoptimized vs optimized code.
+The benchmarks conducted on the HPC cluster revealed a significant speed up between the serial and parallelized execution aswell as in the baseline and optimized code variants. While the serial implementation required 709 seconds to complete with no improvement utilizing the more efficient code, the parallelized version finished in 80 seconds, an 8.9x speedup across multiple cores and an increase of 1.19x on purely parallel but unoptimized vs optimized code.
 
 # Results and Performance Metrics
 This section details the results of the hyperparameter optimization, the final model calibration, and the computational performance of the parallel implementation.
