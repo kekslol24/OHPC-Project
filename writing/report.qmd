@@ -61,9 +61,11 @@ This project utilizes the International Sunspot Number (ISN) Version 2.0, provid
 ## Exploratory data analysis summary
 
 - **Temporal Range:** ~1913 (1912.99) to ~2020 (2019.87).
+- **Cycles range** Team 1
 - **Data Volume:** 38’476 daily observations.
 - **Statistic:** Mean ≈ 90.5; max daily value = 377.1.
 - **Variability:** Standard deviation ≈ 72.3 (strong fluctuations).
+
 :::
 
 ![Data Exploration Plot of our data](_extensions//figures/data_explo.png){#fig-exploration-plot}
