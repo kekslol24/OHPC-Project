@@ -1,6 +1,6 @@
 # OHPC Project: Solar Cycle Analysis & Optimization
 
-Welcome to the OHPC Project repository for Team 1. This project focuses on fitting a simulated annealing model to predict solar activity, comparing a baseline serial implementation against an optimized parallelized version.
+Welcome to the OHPC Project repository for Team 1. This project focuses on fitting a simulated annealing model to predict solar activity, comparing a baseline vs a optimized implementation using serial and parallel computing techniques.
 
 Below is a detailed breakdown of the file structure to help navigate the repository.
 
@@ -18,6 +18,9 @@ Contains the dataset for the analysis.
 Background literature and reference papers for the scientific basis of the project.
 * `Hathaway_The_Solar_Cycle_2015.pdf`
 * `Penza_et_al.pdf`
+
+### `writing`
+Contains all written documentation and reports related to the project.
 
 ### `scripts`
 The main folder for all Python scripts and shell scripts for execution on the cluster. It is divided into three main sections:
