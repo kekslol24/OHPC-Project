@@ -60,11 +60,11 @@ This project uses sunspot number data provided as part of the course materials. 
 ::: {.callout-note}
 ## Exploratory data analysis summary
 
-- **Temporal Range:** ~1913 (1912.99) to ~2020 (2019.87).
+- **Temporal Range:** ~1913 (1912.99) to ~2020 (2019.87)
 - **Cycles range** Team 1
-- **Data Volume:** 38’476 daily observations.
-- **Statistic:** Mean ≈ 90.5; max daily value = 377.1.
-- **Variability:** Standard deviation ≈ 72.3 (strong fluctuations).
+- **Data Volume:** 38’476 daily observations
+- **Statistic:** Mean ≈ 90.5; max daily value = 377.1
+- **Variability:** Standard deviation ≈ 72.3 (strong fluctuations)
 
 :::
 
@@ -147,15 +147,16 @@ Specifically, the starting epochs ($T_{0k}$) for Solar Cycles 15 through 24 are 
 
 $$
 \mathbf{T}_{0,\text{init}} =
-[1913.6,\; 1923.6,\; 1933.8,\; 1944.2,\; 1954.3,\; 1964.9,\; 1976.5,\; 1986.8,\; 1996.4,\; 2008.9].
+[1913.6,\; 1923.6,\; 1933.8,\; 1944.2,\; 1954.3,\; 1964.9,\; 1976.5,\; 1986.8,\; 1996.4,\; 2008.9]
 $$
 
 Simultaneously, the rise and decay parameters are initialized to uniform values,
 $$
-T_{sk} = 0.3 \quad \text{and} \quad T_{dk} = 5.0,
+T_{sk} = 0.3 \quad \text{and} \quad T_{dk} = 5.0
 $$
 
 providing a neutral cycle-shape configuration prior to optimization.
+The initial model guess is shown plotted against the observed data, illustrating the starting point of the optimization before parameter calibration in @fig-exploration-plot-guess.
 
 ![Data Exploration Plot with initial guess](_extensions//figures/data_explo_guess.png){#fig-exploration-plot-guess}
 
@@ -191,7 +192,7 @@ SPEEDUP FACTOR: 0.98x
 This benchmark demonstrates that serial optimization alone was insufficient to resolve the computational bottleneck. Meaningful performance improvements could only be achieved by exploiting parallel execution on the cluster, distributing the workload across multiple CPU cores to amortize the associated overhead.
 
 ## Parallelisation
-The optimization workflow offers *embarrassingly parallel* execution opportunities, particularly during the hyperparameter grid search. Because each \((T_{\text{init}}, \alpha)\) configuration is evaluated independently, we parallelized the process using Python’s `multiprocessing` module. Specifically, a `Pool` object was used to distribute the grid-search tasks across the available CPU cores. This approach enables multiple independent optimization chains to run concurrently, thereby reducing the overall wall time approximately in proportion to the number of allocated cores, up to the limits imposed by the *earth-3* partition.
+The optimization workflow offers *embarrassingly parallel* execution opportunities, particularly during the hyperparameter grid search. Because each \((T_{\text{init}}, \alpha)\) configuration is evaluated independently, we parallelized the process using Python’s **multiprocessing** module. Specifically, a **Pool** object was used to distribute the grid-search tasks across the available CPU cores. This approach enables multiple independent optimization chains to run concurrently, thereby reducing the overall wall time approximately in proportion to the number of allocated cores, up to the limits imposed by the *earth-3* partition.
 
 ```
 ==================================================================
@@ -238,21 +239,20 @@ The analysis indicates that the cooling rate $\alpha$ is the primary determinant
 - **Slow cooling** ($\alpha = 0.99995$) produces a more gradual and sustained reduction in the loss function. These runs are able to escape local minima and consistently converge to substantially lower error values ($\mathrm{MSE} < 600$).
 
 The best performance was obtained using the configuration $T_{\text{init}} = 100$ and $\alpha = 0.99995$, which achieved a final mean squared error of 573.  
-(@fig-best-loss) illustrates the convergence behavior of this run demonstrating a balanced optimization process characterized by extensive exploration at high temperatures (high variance) followed by effective exploitation during the low-temperature phase.
+@fig-best-loss illustrates the convergence behavior of this run demonstrating a balanced optimization process characterized by extensive exploration at high temperatures (high variance) followed by effective exploitation during the low-temperature phase.
 
 ![Best loss](_extensions//figures/best_loss.png){#fig-best-loss}
 
 ## Model Calibration and Fit Quality
-Using the optimal hyperparameters identified above, the final model calibration was performed. To ensure robustness against stochastic variability, controlled noise was added to the data and ten independent parallel optimization runs were executed. The resulting parameter estimates were then aggregated using a center-of-mass (CoM) approach to obtain the final parameter set.
+Using the optimal hyperparameters identified above, the final model calibration was performed. To ensure robustness against stochastic variability, controlled noise was added to the data to create slightly different conditions for each run, and ten independent parallel optimization runs were executed. The resulting parameter estimates were then aggregated using a center-of-mass (CoM) approach to obtain the final parameter set.
 
-The resulting global model is shown in @fig-taskfit and achieves a final mean squared error of 572.4.  
-The Volobuev model successfully reproduces the varying amplitudes and cycle lengths of the ten solar cycles considered (Cycles 15–24). In particular, the model accurately captures the overall activity envelope, effectively averaging over short-term fluctuations and the characteristic double-peaked Gnevyshev gaps present in the observed data.
+The resulting global model is shown in @fig-taskfit and achieves a final mean squared error of 572.4. The Volobuev model successfully reproduces the varying amplitudes and cycle lengths of the ten solar cycles considered (Cycles 15–24). In particular, the model accurately captures the overall activity envelope, effectively averaging over short-term fluctuations and the characteristic double-peaked Gnevyshev gaps present in the observed data.
 
 ![Model fit to data](_extensions//figures/task2_final_fit.png){#fig-taskfit}
 
 ## Physical Validation (Waldmeier Effect)
-A key scientific objective of this study was to validate the Waldmeier effect by examining the relationship between the optimized rise-time ($T_s$) and decay-time ($T_d$) parameters.  
-To this end, a linear regression was performed across the ten analyzed solar cycles, as shown in @fig-reggression.
+A additionaly objective of this study was to validate the Waldmeier effect by examining the relationship between the optimized rise-time ($T_s$) and decay-time ($T_d$) parameters.  
+To this end, a linear regression was performed across the ten analyzed solar cycles, as shown in @fig-reggression. @svalgaard2021waldmeier
 
 ![Regression plot](_extensions//figures/regression_Ts_vs_Td.png){#fig-reggression}
 
