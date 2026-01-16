@@ -188,8 +188,6 @@ SPEEDUP FACTOR: 0.98x
 ==================================================================
 ```
 
-The results showed that the optimized script was slightly slower than the baseline (0.98× speedup), indicating that the overhead introduced by the multiprocessing framework outweighed any gains in the serial execution path.
-
 This benchmark demonstrates that serial optimization alone was insufficient to resolve the computational bottleneck. Meaningful performance improvements could only be achieved by exploiting parallel execution on the cluster, distributing the workload across multiple CPU cores to amortize the associated overhead.
 
 ## Parallelisation
@@ -219,6 +217,7 @@ SPEEDUP FACTOR: 1.19x
 ==================================================================
 
 ```
+The benchmarks conducted on the OHPC cluster revealed a significant speed up between the serial and parallelization execution on the cluster. While the serial implementation required 709 seconds to complete, the parallelized version finished in 80 seconds—an 8.9x speedup
 
 ## Implementation Detail
 Within the serial portion of the code, namely the objective function, NumPy was used to perform vectorized array operations. This SIMD (Single Instruction, Multiple Data) approach enables efficient computation of the mean squared error over 38'476 data points while avoiding the overhead associated with explicit Python loops.
