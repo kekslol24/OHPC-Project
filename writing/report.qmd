@@ -9,7 +9,7 @@ thesis-type: "Team 1"
 study-year: "2023"
 submission-date: "2026-01-16"
 study-direction: "Applied Digital Life Science"
-supervisor:
+supervisors:
   - title: PhD
     name: Simone Ulzega
   - title: Dr
@@ -20,9 +20,9 @@ bibliography: references.bib
 link-citations: false
 csl: ieee.csl
 author: 
-  - Florian Vollmer 
-  - Mike Rimann
-  - Ruben Schmid
+  - Florian V.
+  - Mike R.
+  - Ruben S.
 format: 
   zhaw-lsfm-typst:
     toc: false            
@@ -244,11 +244,12 @@ The best performance was obtained using the configuration $T_{\text{init}} = 100
 
 ## Model Calibration and Fit Quality
 Using the optimal hyperparameters identified above, the final model calibration was performed.  
-To ensure robustness against stochastic variability, ten independent parallel optimization runs were executed, and their results were combined using a center-of-mass (CoM) approach to obtain the final parameter set.
+To ensure robustness against stochastic variability, ten independent parallel optimization runs were executed, and their results were combined using a center-of-mass (CoM) approach to obtain the final parameter set. ### HINZUFÜGEN DASS WIR NOISE GEADDET HABEN ###
 
-The resulting global model is shown in Figure 5 and achieves a final mean squared error of 573.7.  
+The resulting global model is shown in @fig-taskfit and achieves a final mean squared error of 572.4.  
 The Volobuev model successfully reproduces the varying amplitudes and cycle lengths of the ten solar cycles considered (Cycles 15–24). In particular, the model accurately captures the overall activity envelope, effectively averaging over short-term fluctuations and the characteristic double-peaked Gnevyshev gaps present in the observed data.
-![Model fit to data](_extensions//figures/task2_final_fit.png){#fig-all-loss}
+
+![Model fit to data](_extensions//figures/task2_final_fit.png){#fig-taskfit}
 
 ## Physical Validation (Waldmeier Effect)
 A key scientific objective of this study was to validate the Waldmeier effect by examining the relationship between the optimized rise-time ($T_s$) and decay-time ($T_d$) parameters.  
@@ -270,17 +271,26 @@ To quantify these gains, a strong-scaling analysis was conducted on the *earth-3
 
 ![Performance scaling plot](_extensions//figures/scaling_plot.png){#fig-performance}
 
+###EVTL. NOCH BESCHREIBEN WAS DIE GRAFIK AUSSAGT###
+
+
 # Conclusion
-This project successfully implemented a parallelized simulated annealing framework to model the most recent ten solar cycles using the Volobuev parameterization applied to the SILSO V2.0 dataset. The results demonstrate both strong scientific validity and high computational efficiency.
+This project successfully implemented a parallelized simulated annealing framework to model the most recent ten solar cycles using the Volobuev parameterization applied to the SILSO V2.0 dataset. The results demonstrate both scientific validity and computational efficiency.  ###SIND UNSERE CYCLES DIE 10 MOST RECENT?###
 
-From a scientific perspective, the optimized model achieved a high-quality fit with a final mean squared error of 573.7, accurately reproducing the morphological variability of the solar-cycle envelope. Analysis of the optimized shape parameters confirmed the presence of the Waldmeier effect in the modern SILSO V2.0 record, revealing the expected inverse relationship between cycle amplitude and rise time. This finding indicates that the fundamental solar dynamo mechanisms reported in the literature remain robust despite the substantial recalibration of the sunspot number series.
+From a scientific perspective, the optimized model achieved a high-quality fit with a final mean squared error of 572.4, accurately reproducing the morphological variability of the solar-cycle envelope. Analysis of the optimized shape parameters confirmed the presence of the Waldmeier effect in the modern SILSO V2.0 record, revealing the expected inverse relationship between cycle amplitude and rise time. This finding indicates that the fundamental solar dynamo mechanisms reported in the literature remain robust despite the substantial recalibration of the sunspot number series.
 
-From a computational standpoint, the task-parallel multiprocessing implementation proved highly effective. Near-linear strong scaling was achieved, reducing the total model calibration time from 225 seconds to approximately 10 seconds. This performance gain was essential for enabling the comprehensive 16-scenario hyperparameter grid search, which identified a slow exponential cooling schedule ($\alpha = 0.99995$) as critical for avoiding premature convergence to local minima.
+From a computational standpoint, the task-parallel multiprocessing implementation proved highly effective. Near-linear strong scaling was achieved, reducing the total model calibration time from 225 seconds to approximately 10 seconds. ####ACHTUNG#### This performance gain was essential for enabling the comprehensive 16-scenario hyperparameter grid search, which identified a slow exponential cooling schedule ($\alpha = 0.99995$) as critical for avoiding premature convergence to local minima.
+
+### NOCH MEHR DEN LINEAREN FIT MIT DEN 0.02 ANSPRECHEN UND DEN SPEEDUP VON SERIELL UND PARALLEL SOWIE BEI PARALLELL VON BASELINE ZU OPTIMIZED ###
 
 # Lessons Learned and Personal Experience
 
-Ja vlt sötet ihr da no was schriibä wo au programmierd händ xD
+We initially faced difficulties with the MSE score, which stagnated at around 4000 and failed to decrease using a linear cooling schedule. Consequently, we decided to test various alternative schedules to find a more effective way to reduce the error. Our results showed that the exponential cooling schedule was the most effective, successfully leading to a lower MSE. After that we could proceed with the parameter optimisation.
 
+During the regression analysis of the Rise Time (Ts​) versus Decay Time (Td​) parameters, we encountered an initial discrepancy between our raw results and the literature value provided on the assignment slide (s1​=0.02). Our investigation led to an "Aha!" moment regarding the mathematical structure of our model and the units used in the literature.
+
+The slide text explicitly states s1​=0.02 but warns that the value is in "years" while data may be daily.
+Consequence: For us we ran into this exact issue and had to investigate for quite some time until we finally realized that we can simply divide by 365.25 to achieve a very similar result to the literature value.
 
 # Availability
 A extensive Read.me aswell as the scripts with all its dependencys are available on the public GitHub which can be accessed via the following link:

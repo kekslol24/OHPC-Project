@@ -1,15 +1,3 @@
-// This is an example typst template (based on the default template that ships
-// with Quarto). It defines a typst function named 'article' which provides
-// various customization options. This function is called from the 
-// 'typst-show.typ' file (which maps Pandoc metadata function arguments)
-//
-// If you are creating or packaging a custom typst template you will likely
-// want to replace this file and 'typst-show.typ' entirely. You can find 
-// documentation on creating typst templates and some examples here: 
-//   - https://typst.app/docs/tutorial/making-a-template/
-//   - https://github.com/typst/templates
-
-
 #let article(
   title: none,
   subtitle: none,
@@ -50,17 +38,15 @@
   toc_indent: 1.5em,
   doc,
 ) = {
+  // 1. Basic Document Settings
   set page(
     paper: paper,
     margin: margin,
-    numbering: none,
+    numbering: none, // Title page has no numbers
   )
-  set par(leading: 1.0em, justify: true) // Fügt den Zeilenabstand hinzu
-  set par(justify: true)
-  set text(lang: lang,
-           region: region,
-           font: font,
-           size: fontsize)
+  set par(leading: 1.0em, justify: true)
+  set text(lang: lang, region: region, font: font, size: fontsize)
+  
   set heading(
     numbering: if sectionnumbering != none {
       (..nums) => if nums.pos().len() <= number-depth {
@@ -68,16 +54,13 @@
       }
     } else { none }
   )
-  // State to track if we're in appendix mode
-  let appendix-mode = state("appendix-mode", false)
-  
+
   show heading: it => {
     it
     v(0.5em)
   }
-  // Pagebreaks are handled by Lua filter to avoid container conflicts
-  
-  // Title page
+
+  // 2. Title Page Logic
   if title != none or authors != none {
     page(numbering: none)[
       #align(center)[
@@ -88,68 +71,47 @@
           ZÜRCHER HOCHSCHULE FÜR ANGEWANDTE WISSENSCHAFTEN \
           DEPARTEMENT LIFE SCIENCES UND FACILITY MANAGEMENT
         ]
-        #if institut != none [
-          \ #upper(institut)
-        ]
+        #if institut != none [ \ #upper(institut) ]
       ]
+      
       #v(1fr)
-      #if title != none {
-        align(center)[#block(inset: 2em)[
-          #set par(leading: heading-line-height)
-          #text(weight: "bold", size: title-size)[#title]
-          #if subtitle != none {
-            parbreak()
-            text(weight: "bold", size: subtitle-size)[#subtitle]
-          }
-          #if cover-image != none {
-            v(0.5cm)
-            image(cover-image.src, width: eval(cover-image.max-width), height: eval(cover-image.max-height), fit: "contain")
-            v(0.1cm)
-          }
-          #if confidential {
-            parbreak()
-            if lang == "en" [
-              #text(weight: "bold", size: subtitle-size)[Confidential]
-            ] else [
-              #text(weight: "bold", size: subtitle-size)[Vertraulich]
-            ]
-          }
-          #if thesis-type != none {
-            v(0.2cm)
-            text(weight: "bold", size: subtitle-size)[#thesis-type]
-          }
-        ]]
-      }
+      
+      #align(center)[#block(inset: 2em)[
+        #set par(leading: heading-line-height)
+        #text(weight: "bold", size: title-size)[#title]
+        
+        #if subtitle != none {
+          parbreak()
+          text(weight: "bold", size: subtitle-size)[#subtitle]
+        }
+        
+        #if cover-image != none {
+          v(0.5cm)
+          image(cover-image.src, width: eval(cover-image.max-width), height: eval(cover-image.max-height), fit: "contain")
+          v(0.1cm)
+        }
+        
+        #if confidential {
+          parbreak()
+          text(weight: "bold", size: subtitle-size)[#(if lang == "en" { "Confidential" } else { "Vertraulich" })]
+        }
+        
+        #if thesis-type != none {
+          v(0.2cm)
+          text(weight: "bold", size: subtitle-size)[#thesis-type]
+        }
+      ]]
 
       #v(0.5cm)
 
       #if authors != none {
         align(center)[
-          #if lang == "en" [
-            by \
-          ] else [
-            von \
-          ]
-          #for author in authors [
-            #author.name \
-          ]
-          #if degree-type != none and study-year != none [
-            \ #degree-type #study-year
-          ]
-          #if submission-date != none [
-            \ #if lang == "en" [
-              Submission date: #submission-date
-            ] else [
-              Abgabedatum: #submission-date
-            ]
-          ]
-          #if study-direction != none [
-            \ #if lang == "en" [
-              Study Direction: #study-direction
-            ] else [
-              Studiengang: #study-direction
-            ]
-          ]
+          #(if lang == "en" { "by" } else { "von" }) \
+          #for author in authors [ #author.name \ ]
+          
+          #if degree-type != none and study-year != none [ \ #degree-type #study-year ]
+          #if submission-date != none [ \ #(if lang == "en" { "Submission date: " } else { "Abgabedatum: " }) #submission-date ]
+          #if study-direction != none [ \ #(if lang == "en" { "Study Direction: " } else { "Studiengang: " }) #study-direction ]
         ]
       }
 
@@ -157,65 +119,36 @@
       
       #if supervisors != none {
         align(left)[
-          #if lang == "en" [
-            *Supervisors:* \
-          ] else [
-            *Betreuer / Betreuerinnen:* \
-          ]
+          #strong(if lang == "en" { "Supervisors:" } else { "Betreuer / Betreuerinnen:" }) \
           #for supervisor in supervisors [
-            #if supervisor.title != none [#supervisor.title] #supervisor.name \
-            #supervisor.affiliation \
-            \
+            #if supervisor.at("title", default: none) != none [#supervisor.title] #supervisor.name \
+            #v(0.1em)
           ]
         ]
       }
     ]
   }
-
-  // Imprint page (second page)
-  if title != none or authors != none {
+  // 3. Post-Title Page (Keywords / Institute Info)
+  if keywords != none or institut != none {
     page(numbering: none)[
-      #v(1fr)
-      
-      #align(left)[
-        #if lang == "en" [
-          *Imprint*
-        ] else [
-          *Impressum*
-        ]
-      ]
-      
-      
-      // Keywords
       #if keywords != none {
         align(left)[
-          #if lang == "en" [
-            *Keywords:* #keywords
-          ] else [
-            *Schlagworte:* #keywords
-          ]
+          #strong(if lang == "en" { "Keywords:" } else { "Schlagworte:" }) #keywords
         ]
         v(2em)
       }
       
-      // Institute
       #if institut != none {
         align(left)[
-          #if lang == "en" [
-            #institut \
-            Department Life Sciences and Facility Management \
-            Zurich University of Applied Sciences
-          ] else [
-            #institut \
-            Departement Life Sciences und Facility Management \
-            Zürcher Hochschule für Angewandte Wissenschaften
-          ]
+          #institut \
+          #(if lang == "en" { "Department Life Sciences and Facility Management" } else { "Departement Life Sciences und Facility Management" }) \
+          #(if lang == "en" { "Zurich University of Applied Sciences" } else { "Zürcher Hochschule für Angewandte Wissenschaften" })
         ]
       }
     ]
   }
 
-  // Start page numbering for main content with header
+  // 4. Main Content Settings (Headers/Footers)
   set page(
     numbering: pagenumbering,
     header: [
@@ -226,49 +159,36 @@
           gutter: 1em,
           [ZHAW LSFM],
           [#if thesis-type != none [#thesis-type]],
-          [#if authors != none [
-            #for author in authors [
-              #author.name
-              #if author != authors.last() [, ]
-            ]
-          ]]
+          [#if authors != none {
+            authors.map(a => a.name).join(", ")
+          }]
         )
       ]
       #v(0.3em)
       #line(length: 100%, stroke: 0.5pt)
     ],
     footer: [
-      #text(size: 0.8em)[
-        #align(center)[
-          #context counter(page).display()
-        ]
-      ]
+      #align(center)[#text(size: 0.8em)[#context counter(page).display()]]
     ]
   )
   counter(page).update(1)
 
+  // 5. Abstract & TOC
   if abstract != none {
     block(inset: 2em)[
-    #text(weight: "semibold")[#abstract-title] #h(1em) #abstract
+      #text(weight: "semibold")[#abstract-title] #h(1em) #abstract
     ]
   }
 
   if toc {
-    let title = if toc_title == none {
-      auto
-    } else {
-      toc_title
-    }
-    block(above: 0em, below: 2em)[
-    #outline(
-      title: toc_title,
-      depth: toc_depth,
-      indent: toc_indent
-    );
-    ]
+    let t_title = if toc_title == none { auto } else { toc_title }
+    outline(title: t_title, depth: toc_depth, indent: toc_indent)
+    v(2em)
   }
 
+  // 6. Body Text
   set par(leading: 1.2em)
+  set table(inset: 6pt, stroke: none)
 
   if cols == 1 {
     doc
@@ -276,8 +196,3 @@
     columns(cols, doc)
   }
 }
-
-#set table(
-  inset: 6pt,
-  stroke: none
-)
